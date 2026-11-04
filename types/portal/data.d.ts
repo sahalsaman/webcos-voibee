@@ -19,6 +19,18 @@ export interface DirectBookingHotelDTO {
     description: string;
     facilities: string[];
     directHotelBooking: true;
+    additionalTax?: boolean;
+    taxLabel?: string;
+    taxPercentage?: number;
+    rooms?: Array<{
+        _id: string;
+        category: string;
+        capacity: number;
+        numberOfRooms: number;
+        price: number;
+        amenities?: string[];
+        description?: string;
+    }>;
     supplier?: {
         companyName?: string;
         city?: string;
