@@ -33,6 +33,9 @@ function countryCode(req: NextRequest) {
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (pathname === "/api" || pathname.startsWith("/api/")) {
+    // Flight search and airport autocomplete use the local server proxy so
+    // the browser can receive normalized JSON from the tenant portal.
+    if (pathname.startsWith("/api/flights/")) return NextResponse.next();
     // Auth.js responses are filtered by the local catch-all route so a
     // Travel Portal staff cookie cannot become a Voibee customer session.
     if (pathname.startsWith("/api/auth/")) return NextResponse.next();

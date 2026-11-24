@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { travelerRegisterSchema, type TravelerRegisterInput } from "@/lib/validations";
 import { appConfig } from "@/app/app,config";
+import { portalFetch } from "@/lib/portal-api-client";
 
 type Country = { name: string; phoneCode: string; flag: string };
 
@@ -28,7 +29,7 @@ function RegisterForm() {
   const { register, handleSubmit, setValue, getValues, formState: { errors } } = useForm<TravelerRegisterInput>({ resolver: zodResolver(travelerRegisterSchema) });
 
   useEffect(() => {
-    fetch("/api/countries/phone-codes").then((response) => response.ok ? response.json() : null)
+    portalFetch("/api/countries/phone-codes").then((response) => response.ok ? response.json() : null)
       .then((payload) => { if (payload?.success && Array.isArray(payload.data)) setCountries(payload.data); }).catch(() => undefined);
   }, []);
   useEffect(() => { setValue("mobile", `${countryCode}${mobileNumber}`, { shouldValidate: false }); }, [countryCode, mobileNumber, setValue]);
@@ -38,7 +39,7 @@ function RegisterForm() {
     if (!/^[1-9]\d{6,14}$/.test(mobile.replace(/\D/g, ""))) return toast.error("Enter a valid mobile number.");
     setLoading(true);
     try {
-      const response = await fetch("/api/auth/phone/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mobile, purpose: "register" }) });
+      const response = await portalFetch("/api/auth/phone/request", { method: "POST", body: JSON.stringify({ mobile, purpose: "register" }) });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || "Could not send the WhatsApp code");
       setStep("otp");
@@ -57,7 +58,7 @@ function RegisterForm() {
     setLoading(true);
     try {
       const values = getValues();
-      const response = await fetch("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: values.name, mobile: values.mobile, otp, role: "tenant_traveler" }) });
+      const response = await portalFetch("/api/auth/register", { method: "POST", body: JSON.stringify({ name: values.name, mobile: values.mobile, otp, role: "tenant_traveler" }) });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || "Registration failed");
       const session = await signIn("credentials", { mobile: values.mobile, otp, redirect: false });

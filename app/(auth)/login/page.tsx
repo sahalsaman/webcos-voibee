@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { loginSchema, type LoginInput } from "@/lib/validations";
 import { appConfig } from "@/app/app,config";
+import { portalFetch } from "@/lib/portal-api-client";
 
 function LoginForm() {
   const router = useRouter();
@@ -27,7 +28,7 @@ function LoginForm() {
   const [countries, setCountries] = useState<Array<{ name: string; phoneCode: string; flag: string }>>([]);
 
   useEffect(() => {
-    fetch("/api/countries/phone-codes")
+    portalFetch("/api/countries/phone-codes")
       .then((response) => response.ok ? response.json() : null)
       .then((payload) => { if (payload?.success && Array.isArray(payload.data)) setCountries(payload.data); })
       .catch(() => undefined);
@@ -61,7 +62,7 @@ function LoginForm() {
     }
     setLoading(true);
     try {
-      const response = await fetch("/api/auth/phone/request", {
+      const response = await portalFetch("/api/auth/phone/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mobile: fullMobile, purpose: "login" }),

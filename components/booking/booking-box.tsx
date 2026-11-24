@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { portalFetch } from "@/lib/portal-api-client";
 import { Calendar, Check, FileUp, Loader2, MessageCircle, Minus, Phone, Plus, ShieldCheck, Star, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,7 @@ export function BookingBox(props:BookingBoxProps){
   const packageDays=tripDuration(props.startDate,props.endDate,props.durationDays).days;const soldOut=!props.customDate&&props.availableSeats<=0;const international=(props.country||"India").trim().toLowerCase()!=="india";const departureCities=props.departureCities?.filter(Boolean)??[];const domesticDeparture=props.pickupLocation?.trim()||"Joining Direct";
   const[form,setForm]=useState({departureCity:international?departureCities[0]||"":domesticDeparture,travelStartDate:props.customDate?"":props.startDate.slice(0,10),adults:1,childrenWithBed:0,childrenWithoutBed:0,infants:0,name:session?.user?.name??"",email:session?.user?.email??"",mobile:"",accepted:false});
   useEffect(()=>{if(open)document.body.style.overflow="hidden";return()=>{document.body.style.overflow=""}},[open]);
-  useEffect(()=>{fetch("/api/countries/phone-codes").then((response)=>response.ok?response.json():null).then((payload)=>{if(payload?.success&&Array.isArray(payload.data))setPhoneCodes(payload.data)}).catch(()=>undefined)},[]);
+  useEffect(()=>{portalFetch("/api/countries/phone-codes").then((response)=>response.ok?response.json():null).then((payload)=>{if(payload?.success&&Array.isArray(payload.data))setPhoneCodes(payload.data)}).catch(()=>undefined)},[]);
   const travelers=form.adults+form.childrenWithBed+form.childrenWithoutBed+form.infants;const maximumTravelers=props.customDate?20:Math.min(20,Math.max(1,props.availableSeats));const counterMaximum=(key:"adults"|"childrenWithBed"|"childrenWithoutBed"|"infants")=>Math.max(key==="adults"?1:0,maximumTravelers-(travelers-form[key]));const visaFee=props.visaRequired&&!compliance.visaHasDocument?Number(props.visaFee||0):0;const permitFee=props.permitRequired&&!compliance.permitHasDocument?Number(props.permitFee||0):0;const total=(props.pricePerPerson+visaFee+permitFee)*travelers;
   const endDate=(()=>{if(!props.customDate)return props.endDate.slice(0,10);if(!form.travelStartDate)return"";const value=new Date(`${form.travelStartDate}T00:00:00.000Z`);value.setUTCDate(value.getUTCDate()+packageDays-1);return value.toISOString().slice(0,10)})();
   function update<K extends keyof typeof form>(key:K,value:(typeof form)[K]){setForm((current)=>({...current,[key]:value}));setCalculated(false)}

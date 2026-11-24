@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Loader2, Minus, Plus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { portalFetch } from "@/lib/portal-api-client";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -35,7 +36,7 @@ export function HotelBookingForm({ hotel }: { hotel: Hotel }) {
   const subtotal = (room?.price ?? 0) * roomCount * nights;
   const tax = hotel.additionalTax ? subtotal * Number(hotel.taxPercentage || 0) / 100 : 0;
   const total = subtotal + tax;
-  useEffect(() => { fetch("/api/countries/phone-codes").then((r) => r.json()).then((r) => setCountries(r.data ?? [])).catch(() => undefined); }, []);
+  useEffect(() => { portalFetch("/api/countries/phone-codes").then((r) => r.json()).then((r) => setCountries(r.data ?? [])).catch(() => undefined); }, []);
 
   function update(key: keyof typeof form, value: string) { setForm((current) => ({ ...current, [key]: value })); }
   async function submit(event: React.FormEvent) {

@@ -237,3 +237,57 @@ html {
   width: 48%;
   animation: splash-loading-line 1.1s ease-in-out infinite;
 }
+
+/* Compact flight search header: results remain the visual priority. */
+.flights-page > section:first-child {
+  padding-top: 2rem !important;
+  padding-bottom: 1.25rem !important;
+}
+
+.flights-page > section:first-child h1 {
+  margin-top: .25rem !important;
+  font-size: 1.75rem !important;
+  line-height: 2rem !important;
+}
+
+.flights-page > section:first-child form {
+  margin-top: 1rem !important;
+}
+
+.flights-page > section:first-child form > div {
+  min-height: 5.25rem !important;
+  padding-top: .75rem !important;
+  padding-bottom: .75rem !important;
+}
+
+.flights-page > section:first-child form label {
+  font-size: .8rem !important;
+}
+
+.flights-page > section:first-child form input {
+  font-size: 1rem !important;
+  line-height: 1.3rem !important;
+}
+
+.flights-page > section:first-child form button[type="submit"] {
+  min-height: 3.4rem !important;
+  font-size: .95rem !important;
+}
+
+/* Keep every search control in the same desktop row. The return-date input
+   only exists for round trips, which lets the selector add its sixth column. */
+@media (min-width: 1024px) {
+  .flights-page > section:first-child form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(10rem, .78fr) minmax(11rem, .9fr) 12.5rem !important;
+  }
+
+  .flights-page > section:first-child form:has(input[min]) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(9rem, .78fr) minmax(9rem, .78fr) minmax(10.5rem, .78fr) 12.5rem !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .flights-page > section:first-child {
+    padding-top: 1.5rem !important;
+  }
+}

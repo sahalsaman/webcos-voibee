@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
+import { portalFetch } from "@/lib/portal-api-client";
 import { Avatar } from "@/components/ui/avatar";
 
 type TravellerPreview = { count: number; avatars: Array<{ name: string; image?: string }> };
@@ -13,7 +14,7 @@ export function JoinedTravellers({ tripId, compact = false }: { tripId: string; 
   useEffect(() => {
     if (status !== "authenticated") return;
     let mounted = true;
-    fetch(`/api/group-trips/${encodeURIComponent(tripId)}/travellers`)
+    portalFetch(`/api/storefront/group-trips/${encodeURIComponent(tripId)}/travellers`)
       .then((response) => response.ok ? response.json() : null)
       .then((payload) => {
         if (mounted && payload?.success && payload.data?.count > 0) setPreview(payload.data);
