@@ -16,7 +16,16 @@ export interface DirectBookingHotelDTO {
     _id: string;
     name: string;
     image: string;
+    images?: string[];
     description: string;
+    status?: "active" | "inactive";
+    propertyHighlights?: string[];
+    country?: string;
+    state?: string;
+    city?: string;
+    googleMapsUrl?: string;
+    latitude?: number | null;
+    longitude?: number | null;
     facilities: string[];
     directHotelBooking: true;
     additionalTax?: boolean;
@@ -25,6 +34,11 @@ export interface DirectBookingHotelDTO {
     rooms?: Array<{
         _id: string;
         category: string;
+        name?: string;
+        roomType?: string;
+        bedType?: string;
+        viewType?: string;
+        mealPlan?: string;
         capacity: number;
         numberOfRooms: number;
         price: number;
