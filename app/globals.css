@@ -291,3 +291,87 @@ html {
     padding-top: 1.5rem !important;
   }
 }
+
+/* Multi-city flight legs keep their remove action beside the flight label on
+   small screens and in the same desktop row as every other field. */
+.flights-page form:has(button[aria-label^="Remove flight"]) > div.grid {
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  position: relative;
+}
+
+/* Multi-city cards contain fewer actions than the primary search card, so
+   keep each leg compact instead of inheriting the larger hero-field height. */
+.flights-page > section:first-child form.space-y-3 > div.grid {
+  min-height: 0 !important;
+}
+
+.flights-page > section:first-child form.space-y-3 > div.grid > div {
+  min-height: 4.5rem !important;
+  padding-top: .5rem !important;
+  padding-bottom: .5rem !important;
+}
+
+.flights-page > section:first-child form.space-y-3 > div.grid > div:first-child {
+  display: flex;
+  align-items: center;
+}
+
+.flights-page form:has(button[aria-label^="Remove flight"]) > div.grid > div.min-h-25 {
+  grid-column: 1 / -1;
+}
+
+.flights-page form:has(button[aria-label^="Remove flight"]) > div.grid > button[aria-label^="Remove flight"] {
+  position: absolute;
+  top: .5rem;
+  right: .5rem;
+  margin: .5rem !important;
+  align-self: center;
+}
+
+@media (min-width: 1024px) {
+  .flights-page form:has(button[aria-label^="Remove flight"]) > div.grid {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) minmax(10rem, .82fr) auto !important;
+  }
+
+  .flights-page form:has(button[aria-label^="Remove flight"]) > div.grid > div.min-h-25 {
+    grid-column: auto;
+  }
+
+  .flights-page form:has(button[aria-label^="Remove flight"]) > div.grid > button[aria-label^="Remove flight"] {
+    position: static;
+    margin: .5rem !important;
+    transform: none;
+  }
+}
+
+/* A multi-city leg contains Flight, From, To, Departure, and a final action
+   slot. Reserve all five desktop columns even for the first two legs, where
+   that last slot is intentionally empty. Without it, the empty slot wraps to
+   a second row and makes every card look unnecessarily tall. */
+.flights-page > section:first-child form.space-y-3 > div.grid {
+  grid-template-columns: minmax(0, 1fr) auto !important;
+}
+
+.flights-page > section:first-child form.space-y-3 > div.grid > div.min-h-25 {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 1024px) {
+  .flights-page > section:first-child form.space-y-3 > div.grid {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) minmax(11rem, .82fr) auto !important;
+  }
+
+  .flights-page > section:first-child form.space-y-3 > div.grid > div.min-h-25 {
+    grid-column: auto;
+  }
+
+  /* The first two legs have no remove control. Their source markup contains
+     an accessibility/layout placeholder; it must not create a spare row. */
+  .flights-page > section:first-child form.space-y-3 > div.grid > div.hidden.lg\:block:last-child {
+    display: none !important;
+  }
+
+  .flights-page > section:first-child form.space-y-3 > div.grid:not(:has(button[aria-label^="Remove flight"])) {
+    grid-template-columns: minmax(7rem, .5fr) minmax(0, .7fr) minmax(0, .7fr) auto !important;
+  }
+}
