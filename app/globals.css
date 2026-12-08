@@ -375,3 +375,12 @@ html {
     grid-template-columns: minmax(7rem, .5fr) minmax(0, .7fr) minmax(0, .7fr) auto !important;
   }
 }
+
+/* Flight e-ticket: print only the ticket (hide site chrome, chat buttons, navs). */
+@media print {
+  body:has([data-print-ticket]) * { visibility: hidden; }
+  body:has([data-print-ticket]) [data-print-ticket],
+  body:has([data-print-ticket]) [data-print-ticket] * { visibility: visible; }
+  body:has([data-print-ticket]) [data-print-ticket] { position: absolute; inset: 0 0 auto 0; margin: 0 auto; }
+  @page { margin: 12mm; }
+}

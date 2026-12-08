@@ -3,149 +3,123 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Loader2, Minus, Plane, Plus, ShieldCheck, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Minus, Plus, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { portalFlightFetch } from "@/lib/portal-api-client";
 import { Input } from "@/components/ui/input";
+import { JourneyDetails, JourneyTabs, journeyTabs } from "@/components/flight/journey-tabs";
+import { CheckoutSteps as Steps } from "@/components/flight/checkout-steps";
+import { useStoredCheckout } from "@/components/flight/use-stored-checkout";
+import { portalFlightFetch } from "@/lib/portal-api-client";
+import { checkoutCurrency, checkoutJourneys, checkoutNetAmount, mergeTravelChecklists, money, NATIONALITY_CODES, saveCheckout, VISA_TYPES, type TravelChecklist, type CheckoutTraveller, type FlightCheckout } from "@/lib/flight-checkout";
 
 type Country = { name: string; phoneCode: string; flag: string };
-type TravellerKind = "ADT" | "CHD" | "INF";
-type Traveller = { kind: TravellerKind; title: string; firstName: string; lastName: string; dob: string; gender: string };
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Json = Record<string, any>;
-const blank = (kind: TravellerKind): Traveller => ({ kind, title: "Mr", firstName: "", lastName: "", dob: "", gender: "M" });
+type TravellerKind = CheckoutTraveller["kind"];
+const blank = (kind: TravellerKind): Omit<CheckoutTraveller, "id"> => ({ kind, title: kind === "ADT" ? "Mr" : "Mstr", firstName: "", lastName: "", dob: "", gender: "M" });
 const label: Record<TravellerKind, string> = { ADT: "Adult", CHD: "Child", INF: "Infant" };
 const hint: Record<TravellerKind, string> = { ADT: "12 years and above", CHD: "2–12 years", INF: "Under 2 years" };
-const money = (amount: unknown) => `INR ${Number(amount || 0).toLocaleString("en-IN")}`;
+const titles: Record<TravellerKind, string[]> = { ADT: ["Mr", "Ms", "Mrs"], CHD: ["Mstr", "Miss"], INF: ["Mstr", "Miss"] };
 const mark = <span className="ml-0.5 text-destructive">*</span>;
-const countParam = (value: string | null, fallback: number) => { const number = Number(value); return Number.isInteger(number) && number >= 0 ? number : fallback; };
 
 export default function FlightBookingPage() {
-  const router = useRouter();
   const query = useSearchParams();
-  const tui = query.get("tui") || "";
-  const smartTui = query.get("smartTui") || "";
-  const index = query.get("index") || "";
-  const source = query.get("source") === "LV" ? "LV" : "SF";
-  const requestedAmount = Number(query.get("amount") || 0);
-  const limits = useMemo(() => ({ ADT: Math.max(1, countParam(query.get("adults"), 1)), CHD: countParam(query.get("children"), 0), INF: countParam(query.get("infants"), 0) }), [query]);
+  const { checkout, ready } = useStoredCheckout(query.get("checkout"));
+  if (!ready) return <main className="min-h-screen bg-[#f4f7fb] px-5 py-10"><div className="mx-auto h-96 max-w-6xl animate-pulse rounded-2xl bg-white" /></main>;
+  if (!checkout) return <main className="min-h-screen bg-[#f4f7fb] px-5 py-16 text-center"><h1 className="text-2xl font-extrabold">This fare has expired</h1><p className="mt-2 text-slate-500">Live fares are held only for a short time. Search again and choose your flights.</p><Button asChild className="mt-6"><Link href="/flights">Search flights</Link></Button></main>;
+  return <BookingForm key={checkout.id} checkout={checkout} />;
+}
+
+const travellersFor = (checkout: FlightCheckout) => checkout.travellers?.length
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  ? checkout.travellers.map(({ id, ...person }) => person)
+  : [...Array.from({ length: Math.max(checkout.pax.adults, 1) }, () => blank("ADT")), ...Array.from({ length: checkout.pax.children }, () => blank("CHD")), ...Array.from({ length: checkout.pax.infants }, () => blank("INF"))];
+
+function BookingForm({ checkout }: { checkout: FlightCheckout }) {
+  const router = useRouter();
+  const ready = true;
+  const [activeJourney, setActiveJourney] = useState(0);
   const [countries, setCountries] = useState<Country[]>([]);
-  const [countryCode, setCountryCode] = useState("+91");
-  const [travellers, setTravellers] = useState<Traveller[]>([blank("ADT")]);
-  const [contact, setContact] = useState({ mobile: "", email: "" });
-  const [live, setLive] = useState<Json | null>(null);
-  const [selectedJourneys, setSelectedJourneys] = useState<Json[]>([]);
-  const [loading, setLoading] = useState(Boolean(tui));
-  const [submitting, setSubmitting] = useState(false);
+  const [contact, setContact] = useState({ countryCode: "+91", mobile: "", email: "", address: "", city: "", state: "", pin: "", ...checkout.contact });
+  const [travellers, setTravellers] = useState<Array<Omit<CheckoutTraveller, "id">>>(() => travellersFor(checkout));
   const [error, setError] = useState("");
+  const [checklist, setChecklist] = useState<TravelChecklist | null>(null);
+
+  // GetTravelCheckList says which traveller documents the airlines need
+  // (passport, nationality, visa, PAN…). Ask for those fields only.
+  useEffect(() => {
+    Promise.all(checkout.legs.map((leg) => portalFlightFetch("/api/storefront/flights/travel-checklist", { method: "POST", body: JSON.stringify({ TUI: leg.pricingTui }) }).then((response) => response.json()).then((payload) => payload?.success ? payload.data : null).catch(() => null)))
+      .then((responses) => setChecklist(mergeTravelChecklists(responses.filter(Boolean))));
+  }, [checkout.legs]);
 
   useEffect(() => {
-    try {
-      const savedJourneys = sessionStorage.getItem(`voibee-flight-journeys:${tui}`);
-      if (savedJourneys) setSelectedJourneys(JSON.parse(savedJourneys) as Json[]);
-    } catch { /* journey review falls back to the supplier response */ }
-    portalFlightFetch("/api/countries/phone-codes").then((r) => r.ok ? r.json() : null).then((p) => { if (p?.success && Array.isArray(p.data)) setCountries(p.data); }).catch(() => undefined);
-    // GetSPricer TUIs are deliberately short-lived.  Keep the verified supplier
-    // response from the View price step so the review remains visible on the
-    // booking page even if a subsequent refresh reaches an expired TUI.
-    let cachedFare: Json | null = null;
-    try {
-      const saved = sessionStorage.getItem(`voibee-flight-pricing:${tui}`);
-      if (saved) {
-        cachedFare = JSON.parse(saved) as Json;
-        setLive(cachedFare);
-        setLoading(false);
-      }
-    } catch {
-      sessionStorage.removeItem(`voibee-flight-pricing:${tui}`);
-    }
+    portalFlightFetch("/api/countries/phone-codes").then((response) => response.ok ? response.json() : null).then((payload) => { if (payload?.success && Array.isArray(payload.data)) setCountries(payload.data); }).catch(() => undefined);
+  }, []);
 
-    // The TUI returned by GetSPricer is the booking TUI, not an input for a
-    // second GetSPricer request. Reusing it causes the supplier's "No Data
-    // Found" response and previously left this card on its loader.
-    if (cachedFare) return;
-
-    const controller = new AbortController();
-    const loadLiveFare = async () => {
-      if (!tui) throw new Error("No fare reference was supplied. Return to search and choose a flight.");
-      const timeout = window.setTimeout(() => controller.abort(), 25000);
-      const response = await portalFlightFetch("/api/storefront/flights/get-s-pricer", { method: "POST", body: JSON.stringify({ TUI: tui }), signal: controller.signal }).finally(() => window.clearTimeout(timeout));
-      const payload = await response.json();
-      if (!response.ok || !payload.success) throw new Error(payload.message || "Unable to verify the live fare. Select View price again.");
-      const current = payload.data as Json;
-      const supplierMessage = Array.isArray(current?.Msg) ? current.Msg.join(" ") : "";
-      if (!current?.TUI || !current?.Trips?.length || /no data/i.test(supplierMessage)) throw new Error(supplierMessage || "This fare is no longer available. Return to search and choose another flight.");
-      sessionStorage.setItem(`voibee-flight-pricing:${String(current.TUI || tui)}`, JSON.stringify(current));
-      setLive(current);
-    };
-    loadLiveFare().catch((reason) => {
-      // A cached live fare is still sufficient to show the review. The supplier
-      // will validate it again when the customer continues.
-      if (!cachedFare) setError(reason instanceof Error && reason.name === "AbortError" ? "Fare verification timed out. Please return to search and choose the fare again." : reason instanceof Error ? reason.message : "Unable to load live fare");
-    }).finally(() => setLoading(false));
-    return () => controller.abort();
-  }, [tui]);
-
-  const journey = live?.Trips?.[0]?.Journey?.[0] as Json | undefined;
-  const segment = journey?.Segments?.[0] as Json | undefined;
-  // Different providers return either a nested Flight/Fares object or put the
-  // same fields directly on the first segment/journey.
-  const flight = (segment?.Flight || segment || journey) as Json | undefined;
-  const reviewJourneys = selectedJourneys.length ? selectedJourneys : flight ? [flight] : [];
-  const fares = (segment?.Fares || journey?.Fares || live?.Fares || live?.Fare) as Json | undefined;
-  const ptc = fares?.PTCFare?.[0] as Json | undefined;
-  const gross = Number(live?.GrossAmount || live?.TotalAmount || journey?.GrossFare || journey?.TotalFare || fares?.GrossFare || fares?.TotalFare || requestedAmount || 0);
-  const net = Number(live?.NetAmount || live?.TotalNetAmount || journey?.NetFare || journey?.TotalNetFare || fares?.NetFare || fares?.TotalNetFare || requestedAmount || 0);
-  const codes = countries.length ? countries : [{ name: "India", phoneCode: "+91", flag: "🇮🇳" }];
+  const journeys = useMemo(() => checkoutJourneys(checkout), [checkout]);
+  const journey = journeys[Math.min(activeJourney, Math.max(journeys.length - 1, 0))];
+  const limits = { ADT: Math.max(checkout.pax.adults, 1), CHD: checkout.pax.children, INF: checkout.pax.infants };
   const count = (kind: TravellerKind) => travellers.filter((person) => person.kind === kind).length;
-  const canAdd = (kind: TravellerKind) => count(kind) < limits[kind];
-  const add = (kind: TravellerKind) => { if (canAdd(kind)) setTravellers((all) => [...all, blank(kind)]); };
-  const remove = (position: number) => setTravellers((all) => {
-    const person = all[position];
-    if (!person || (person.kind === "ADT" && count("ADT") <= 1)) return all;
-    return all.filter((_, index) => index !== position);
-  });
-  const update = (position: number, key: Exclude<keyof Traveller, "kind">, value: string) => setTravellers((all) => all.map((person, index) => index === position ? { ...person, [key]: value } : person));
+  const add = (kind: TravellerKind) => { if (count(kind) < limits[kind]) setTravellers((all) => [...all, blank(kind)]); };
+  const remove = (position: number) => setTravellers((all) => all[position]?.kind === "ADT" && count("ADT") <= 1 ? all : all.filter((_, index) => index !== position));
+  const update = (position: number, key: keyof Omit<CheckoutTraveller, "id" | "kind">, value: string) => setTravellers((all) => all.map((person, index) => index === position ? { ...person, [key]: value } : person));
+  const nationalities = useMemo(() => { let names: Intl.DisplayNames | null = null; try { names = new Intl.DisplayNames(["en"], { type: "region" }); } catch { /* old browser */ } return NATIONALITY_CODES.map((code) => [code, names?.of(code) || code] as const); }, []);
+  const codes = countries.length ? countries : [{ name: "India", phoneCode: "+91", flag: "🇮🇳" }];
+  const currency = checkoutCurrency(checkout);
+  const firstDeparture = journeys[0]?.departure.slice(0, 10) || "";
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError("");
-    if (!live || !net) { setError("Live fare is unavailable. Select View price again."); return; }
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
     const missing = (Object.keys(limits) as TravellerKind[]).find((kind) => count(kind) !== limits[kind]);
     if (missing) { setError(`Please add all ${label[missing].toLowerCase()} travellers selected in your flight search.`); return; }
-    setSubmitting(true);
-    const departure = String(flight?.DepartureTime || "");
-    const itinerary = {
-      TUI: String(live.TUI || tui),
-      ContactInfo: { Title: "", FName: travellers[0].firstName.trim(), LName: travellers[0].lastName.trim(), Mobile: `${countryCode}${contact.mobile}`, Phone: "", Email: contact.email.trim(), Address: "", CountryCode: "IN", State: "", City: "", PIN: "", GSTCompanyName: "", GSTTIN: "", GSTMobile: "", GSTEmail: "", UpdateProfile: false, IsGuest: false },
-      Travellers: travellers.map((person, index) => ({ ID: index + 1, Title: person.title, FName: person.firstName.trim(), LName: person.lastName.trim(), Age: Math.max(new Date(departure || Date.now()).getFullYear() - new Date(`${person.dob}T12:00:00`).getFullYear(), 0), DOB: person.dob, Gender: person.gender, PTC: person.kind, Nationality: "IN", PassportNo: "", PLI: "", PDOE: "", VisaType: "" })),
-      PLP: [], SSR: [], CrossSell: [], NetAmount: net, SSRAmount: 0, DeviceID: "", AppVersion: "", CrossSellAmount: 0,
-    };
-    try {
-      const response = await portalFlightFetch("/api/storefront/flights/booking", { method: "POST", body: JSON.stringify({ itinerary }) });
-      const payload = await response.json();
-      if (!response.ok || !payload.success) throw new Error(payload.message || "Unable to validate fare");
-      const transactionId = payload.data?.transactionId || payload.data?.created?.TransactionID;
-      if (!transactionId) throw new Error("Supplier did not return a transaction reference");
-      const itineraryTui = String(payload.data?.tui || live.TUI || tui);
-      const searchTui = String(live.TUI || tui);
-      sessionStorage.setItem(`voibee-flight-journeys:${itineraryTui}`, JSON.stringify(reviewJourneys));
-      router.push(`/flights/addons?transactionId=${encodeURIComponent(String(transactionId))}&tui=${encodeURIComponent(itineraryTui)}&pricingTui=${encodeURIComponent(smartTui || searchTui)}&index=${encodeURIComponent(index)}&source=${source}&amount=${net}`);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to validate fare"); } finally { setSubmitting(false); }
+    // Age is checked against the first departure, as airlines do.
+    const ageAt = (dob: string) => { const birth = new Date(`${dob}T12:00:00`); const travel = new Date(`${firstDeparture || new Date().toISOString().slice(0, 10)}T12:00:00`); let age = travel.getFullYear() - birth.getFullYear(); if (travel < new Date(travel.getFullYear(), birth.getMonth(), birth.getDate())) age -= 1; return age; };
+    const wrongAge = travellers.find((person) => { const age = ageAt(person.dob); return person.kind === "ADT" ? age < 12 : person.kind === "CHD" ? age < 2 || age >= 12 : age >= 2 || age < 0; });
+    if (wrongAge) { setError(`${wrongAge.firstName || label[wrongAge.kind]}: date of birth does not match the ${label[wrongAge.kind].toLowerCase()} age (${hint[wrongAge.kind]}) on the travel date.`); return; }
+    const lastTravel = journeys[journeys.length - 1]?.arrival.slice(0, 10) || firstDeparture;
+    if (checklist?.required.PDOE || checklist?.required.PassportNo) {
+      const sixMonths = new Date(`${lastTravel || new Date().toISOString().slice(0, 10)}T12:00:00`); sixMonths.setMonth(sixMonths.getMonth() + 6);
+      const expiring = travellers.find((person) => person.passportExpiry && new Date(`${person.passportExpiry}T12:00:00`) < sixMonths);
+      if (expiring) { setError(`${expiring.firstName || label[expiring.kind]}: the passport must be valid for at least six months after travel.`); return; }
+    }
+    const ordered = (["ADT", "CHD", "INF"] as TravellerKind[]).flatMap((kind) => travellers.filter((person) => person.kind === kind));
+    const next: FlightCheckout = { ...checkout, travellers: ordered.map((person, index) => ({ ...person, id: index + 1, firstName: person.firstName.trim(), lastName: person.lastName.trim() })), contact: { ...contact, email: contact.email.trim(), address: contact.address.trim(), city: contact.city.trim(), state: contact.state.trim(), pin: contact.pin.trim() } };
+    saveCheckout(next);
+    router.push(`/flights/addons?checkout=${encodeURIComponent(next.id)}`);
   }
 
-  return <main className="min-h-screen bg-[#f4f7fb] px-5 py-9 text-slate-900"><div className="mx-auto max-w-6xl"><Link href="/flights" className="inline-flex items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft className="size-4" />Back to search</Link><div className="mt-5 grid gap-6 lg:grid-cols-[1fr_300px]"><form onSubmit={submit} className="space-y-5">
-    <section className="rounded-2xl border bg-white p-6 shadow-sm"><p className="text-sm font-bold text-primary">Review your flight{reviewJourneys.length > 1 ? "s" : ""}</p>{loading && !live ? <div className="mt-4 h-32 animate-pulse rounded-xl bg-slate-100" /> : <JourneyReview journeys={reviewJourneys} fallback={flight} />}</section>
-    <section className="rounded-2xl border bg-white p-6 shadow-sm"><div className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-xl font-extrabold">Traveller details</h1><p className="text-sm text-slate-500">Add every passenger selected in your flight search.</p></div><div className="flex flex-wrap gap-2">{canAdd("ADT") ? <Button type="button" variant="outline" className="border-primary/25 bg-primary/5 text-primary hover:bg-primary/10" onClick={() => add("ADT")}><Plus className="size-4" />Add adult</Button> : null}{limits.CHD > 0 && canAdd("CHD") ? <Button type="button" variant="outline" className="border-primary/25 bg-primary/5 text-primary hover:bg-primary/10" onClick={() => add("CHD")}><Plus className="size-4" />Add child</Button> : null}{limits.INF > 0 && canAdd("INF") ? <Button type="button" variant="outline" className="border-primary/25 bg-primary/5 text-primary hover:bg-primary/10" onClick={() => add("INF")}><Plus className="size-4" />Add infant</Button> : null}</div></div><div className="mt-4 flex flex-wrap gap-2 rounded-xl bg-primary/5 p-3 text-sm"><Users className="mt-0.5 size-4 text-primary" />{(Object.keys(limits) as TravellerKind[]).map((kind) => <span key={kind} className={`rounded-full px-3 py-1 font-semibold ${count(kind) === limits[kind] ? "bg-primary text-white" : "bg-white text-slate-700 ring-1 ring-primary/20"}`}>{label[kind]} {count(kind)}/{limits[kind]}</span>)}</div><div className="mt-5 space-y-5">{travellers.map((person, index) => <TravellerCard key={`${person.kind}-${index}`} person={person} index={index} serial={travellers.slice(0, index + 1).filter((item) => item.kind === person.kind).length} removable={!(person.kind === "ADT" && count("ADT") <= 1)} onRemove={remove} onUpdate={update} />)}</div></section>
-    <section className="rounded-2xl border bg-white p-6 shadow-sm"><h2 className="text-xl font-bold">Contact information</h2><div className="mt-4 grid gap-4 sm:grid-cols-2"><div><label className="text-sm font-semibold">Mobile number{mark}</label><div className="mt-1 flex h-10 rounded-md border bg-white px-3"><select value={countryCode} onChange={(event) => setCountryCode(event.target.value)} className="mr-2 max-w-36 border-r bg-transparent pr-2 text-sm font-semibold outline-none">{codes.map((country) => <option key={`${country.name}-${country.phoneCode}`} value={country.phoneCode}>{country.flag} {country.phoneCode}</option>)}</select><input required inputMode="numeric" value={contact.mobile} onChange={(event) => setContact({ ...contact, mobile: event.target.value.replace(/\D/g, "").slice(0, 15) })} className="min-w-0 flex-1 outline-none" placeholder="Mobile number" /></div></div><div><label className="text-sm font-semibold">Email address{mark}</label><Input required type="email" value={contact.email} onChange={(event) => setContact({ ...contact, email: event.target.value })} className="mt-1" /></div></div></section>
-    {error ? <p className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{error}</p> : null}<Button type="submit" className="w-full" disabled={loading || submitting || !live || !net}>{submitting ? <><Loader2 className="size-4 animate-spin" />Validating fare…</> : <>Validate fare & continue <ArrowRight className="size-4" /></>}</Button>
-  </form><aside className="h-fit rounded-2xl border bg-white p-5 shadow-sm lg:sticky lg:top-5"><h2 className="font-bold">Fare summary</h2><div className="mt-4 space-y-3 border-y py-4 text-sm"><div className="flex justify-between"><span>Travellers</span><b>{travellers.length}</b></div><div className="flex justify-between"><span>Base fare</span><b>{money(fares?.TotalBaseFare || ptc?.Fare)}</b></div><div className="flex justify-between"><span>Taxes</span><b>{money(fares?.TotalTax || ptc?.Tax)}</b></div></div><div className="mt-4 flex justify-between font-extrabold"><span>Total</span><span>{money(gross)}</span></div><p className="mt-2 text-xs text-slate-500">Supplier net fare: {money(net)}</p><div className="mt-5 rounded-xl bg-primary/5 p-3 text-xs text-slate-600"><ShieldCheck className="mr-1 inline size-4 text-primary" />Fare is revalidated before seats are held.</div></aside></div></div></main>;
+  return <main className="min-h-screen bg-[#f4f7fb] px-4 py-8 text-slate-900 sm:px-5"><div className="mx-auto max-w-6xl">
+    <Link href="/flights" className="inline-flex items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft className="size-4" />Back to search</Link>
+    <Steps current={1} />
+    <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]"><form onSubmit={submit} className="min-w-0 space-y-5">
+      <section className="rounded-2xl border bg-white p-5 shadow-sm sm:p-6"><h1 className="text-xl font-extrabold">Review your flight{journeys.length > 1 ? "s" : ""}</h1><p className="mb-4 text-sm text-slate-500">{journeys.length > 1 ? "Each tab is one flight in this booking." : "Check the times, baggage and fare rules."}</p>
+        {!ready ? <div className="h-48 animate-pulse rounded-xl bg-slate-100" /> : <div className="space-y-4"><JourneyTabs tabs={journeyTabs(journeys)} active={activeJourney} onChange={setActiveJourney} />{journey ? <JourneyDetails journey={journey} /> : null}</div>}
+      </section>
+      <section className="rounded-2xl border bg-white p-5 shadow-sm sm:p-6"><div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-xl font-extrabold">Traveller details</h2><p className="text-sm text-slate-500">Enter names exactly as on the government ID.</p></div><div className="flex flex-wrap gap-2">{(["ADT", "CHD", "INF"] as TravellerKind[]).filter((kind) => limits[kind] > 0 && count(kind) < limits[kind]).map((kind) => <Button key={kind} type="button" variant="outline" className="border-primary/25 bg-primary/5 text-primary hover:bg-primary/10" onClick={() => add(kind)}><Plus className="size-4" />Add {label[kind].toLowerCase()}</Button>)}</div></div>
+        <div className="mt-4 flex flex-wrap gap-2 rounded-xl bg-primary/5 p-3 text-sm"><Users className="mt-0.5 size-4 text-primary" />{(Object.keys(limits) as TravellerKind[]).filter((kind) => limits[kind] > 0).map((kind) => <span key={kind} className={`rounded-full px-3 py-1 font-semibold ${count(kind) === limits[kind] ? "bg-primary text-white" : "bg-white text-slate-700 ring-1 ring-primary/20"}`}>{label[kind]} {count(kind)}/{limits[kind]}</span>)}</div>
+        <div className="mt-5 space-y-4">{travellers.map((person, index) => <div key={index} className="rounded-xl border bg-slate-50 p-4"><div className="mb-4 flex items-center justify-between"><div><b>{label[person.kind]} {travellers.slice(0, index + 1).filter((item) => item.kind === person.kind).length}</b><p className="text-xs text-slate-500">{hint[person.kind]}</p></div>{!(person.kind === "ADT" && count("ADT") <= 1) ? <button type="button" onClick={() => remove(index)} className="inline-flex items-center rounded-lg px-2 py-1 text-sm font-semibold text-destructive hover:bg-destructive/10"><Minus className="mr-1 size-4" />Remove</button> : null}</div>
+          <div className="grid gap-4 sm:grid-cols-2"><div><label className="text-sm font-semibold">Title{mark}</label><select value={person.title} onChange={(event) => { update(index, "title", event.target.value); update(index, "gender", ["Ms", "Mrs", "Miss"].includes(event.target.value) ? "F" : "M"); }} className="mt-1 h-10 w-full rounded-md border bg-white px-3 text-sm">{titles[person.kind].map((title) => <option key={title}>{title}</option>)}</select></div><div><label className="text-sm font-semibold">Gender{mark}</label><select value={person.gender} onChange={(event) => update(index, "gender", event.target.value)} className="mt-1 h-10 w-full rounded-md border bg-white px-3 text-sm"><option value="M">Male</option><option value="F">Female</option></select></div><div><label className="text-sm font-semibold">First name{mark}</label><Input required maxLength={40} value={person.firstName} onChange={(event) => update(index, "firstName", event.target.value)} className="mt-1" />{checklist?.nameRules[0]?.firstNameMessage ? <p className="mt-1 text-[11px] leading-4 text-slate-500">{checklist.nameRules[0].firstNameMessage}</p> : null}</div><div><label className="text-sm font-semibold">Last name{mark}</label><Input required maxLength={40} value={person.lastName} onChange={(event) => update(index, "lastName", event.target.value)} className="mt-1" />{checklist?.nameRules[0]?.lastNameMessage ? <p className="mt-1 text-[11px] leading-4 text-slate-500">{checklist.nameRules[0].lastNameMessage}</p> : null}</div><div><label className="text-sm font-semibold">Date of birth{mark}</label><Input required type="date" max={firstDeparture || undefined} value={person.dob} onChange={(event) => update(index, "dob", event.target.value)} className="mt-1" /></div>
+            {checklist?.required.Nationality ? <div><label className="text-sm font-semibold">Nationality{mark}</label><select required value={person.nationality || "IN"} onChange={(event) => update(index, "nationality", event.target.value)} className="mt-1 h-10 w-full rounded-md border bg-white px-3 text-sm">{nationalities.map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></div> : null}
+            {checklist?.required.PassportNo ? <div><label className="text-sm font-semibold">Passport number{mark}</label><Input required maxLength={20} value={person.passportNo || ""} onChange={(event) => update(index, "passportNo", event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} className="mt-1" /></div> : null}
+            {checklist?.required.PDOE ? <div><label className="text-sm font-semibold">Passport expiry date{mark}</label><Input required type="date" min={firstDeparture || undefined} value={person.passportExpiry || ""} onChange={(event) => update(index, "passportExpiry", event.target.value)} className="mt-1" /></div> : null}
+            {checklist?.required.PDOI ? <div><label className="text-sm font-semibold">Passport issue date{mark}</label><Input required type="date" max={new Date().toISOString().slice(0, 10)} value={person.passportIssue || ""} onChange={(event) => update(index, "passportIssue", event.target.value)} className="mt-1" /></div> : null}
+            {checklist?.required.PLI ? <div><label className="text-sm font-semibold">Passport place of issue{mark}</label><Input required maxLength={40} value={person.passportPlace || ""} onChange={(event) => update(index, "passportPlace", event.target.value)} className="mt-1" /></div> : null}
+            {checklist?.required.VisaType ? <div><label className="text-sm font-semibold">Visa type{mark}</label><select required value={person.visaType || ""} onChange={(event) => update(index, "visaType", event.target.value)} className="mt-1 h-10 w-full rounded-md border bg-white px-3 text-sm"><option value="" disabled>Select visa type</option>{VISA_TYPES.map((visa) => <option key={visa}>{visa}</option>)}</select></div> : null}
+            {checklist?.required.PANNo ? <div><label className="text-sm font-semibold">PAN number{mark}</label><Input required pattern="[A-Z]{5}[0-9]{4}[A-Z]" title="PAN format: ABCDE1234F" maxLength={10} value={person.panNo || ""} onChange={(event) => update(index, "panNo", event.target.value.toUpperCase())} className="mt-1" /></div> : null}
+            {checklist?.required.EmigCheck ? <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={person.emigrationCheck === "true"} onChange={(event) => update(index, "emigrationCheck", event.target.checked ? "true" : "false")} className="size-4 accent-primary" />Emigration check required (ECR passport)</label> : null}</div>
+        </div>)}</div>
+      </section>
+      <section className="rounded-2xl border bg-white p-5 shadow-sm sm:p-6"><h2 className="text-xl font-bold">Contact information</h2><p className="text-sm text-slate-500">Your e-ticket and booking updates are sent here.</p><div className="mt-4 grid gap-4 sm:grid-cols-2"><div><label className="text-sm font-semibold">Mobile number{mark}</label><div className="mt-1 flex h-10 rounded-md border bg-white px-3"><select value={contact.countryCode} onChange={(event) => setContact({ ...contact, countryCode: event.target.value })} className="mr-2 max-w-36 border-r bg-transparent pr-2 text-sm font-semibold outline-none">{codes.map((country) => <option key={`${country.name}-${country.phoneCode}`} value={country.phoneCode}>{country.flag} {country.phoneCode}</option>)}</select><input required inputMode="numeric" minLength={6} value={contact.mobile} onChange={(event) => setContact({ ...contact, mobile: event.target.value.replace(/\D/g, "").slice(0, 15) })} className="min-w-0 flex-1 outline-none" placeholder="Mobile number" /></div></div><div><label className="text-sm font-semibold">Email address{mark}</label><Input required type="email" value={contact.email} onChange={(event) => setContact({ ...contact, email: event.target.value })} className="mt-1" /></div>
+        <div className="sm:col-span-2"><label htmlFor="contact-address" className="text-sm font-semibold">Address{mark}</label><Input id="contact-address" required maxLength={120} value={contact.address} onChange={(event) => setContact({ ...contact, address: event.target.value })} className="mt-1" placeholder="House / street / area" /></div>
+        <div><label htmlFor="contact-city" className="text-sm font-semibold">City{mark}</label><Input id="contact-city" required maxLength={60} value={contact.city} onChange={(event) => setContact({ ...contact, city: event.target.value })} className="mt-1" /></div>
+        <div className="grid grid-cols-2 gap-3"><div><label htmlFor="contact-state" className="text-sm font-semibold">State{mark}</label><Input id="contact-state" required maxLength={60} value={contact.state} onChange={(event) => setContact({ ...contact, state: event.target.value })} className="mt-1" /></div><div><label htmlFor="contact-pin" className="text-sm font-semibold">PIN code{mark}</label><Input id="contact-pin" required inputMode="numeric" pattern="[0-9]{6}" title="6-digit PIN code" value={contact.pin} onChange={(event) => setContact({ ...contact, pin: event.target.value.replace(/\D/g, "").slice(0, 6) })} className="mt-1" /></div></div></div></section>
+      {error ? <p className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{error}</p> : null}
+      <Button type="submit" className="h-12 w-full rounded-xl" disabled={!checkout}>Continue to seats, meals & baggage <ArrowRight className="size-4" /></Button>
+    </form>
+    <aside className="h-fit rounded-2xl border bg-white p-5 shadow-sm lg:sticky lg:top-5"><h2 className="font-bold">Fare summary</h2>
+      <div className="mt-4 space-y-3 border-y py-4 text-sm">{journeys.map((item, index) => <button type="button" key={item.key} onClick={() => setActiveJourney(index)} className="flex w-full justify-between gap-3 text-left"><span><span className="block text-xs text-slate-500">{item.label}</span><b>{item.from} → {item.to}</b></span><span className="text-right"><span className="block text-xs text-slate-500">Base {money(item.baseFare, currency)}</span><span className="block text-xs text-slate-500">Taxes {money(item.tax, currency)}</span></span></button>)}<div className="flex justify-between"><span>Travellers</span><b>{checkout ? checkout.pax.adults + checkout.pax.children + checkout.pax.infants : 0}</b></div></div>
+      <div className="mt-4 flex justify-between text-lg font-extrabold"><span>Total</span><span>{checkout ? money(checkoutNetAmount(checkout), currency) : "—"}</span></div><p className="mt-1 text-xs text-slate-500">Add-ons are added on the next step.</p>
+      <div className="mt-5 rounded-xl bg-primary/5 p-3 text-xs text-slate-600"><ShieldCheck className="mr-1 inline size-4 text-primary" />The fare is revalidated with the airline before your seats are held.</div>
+    </aside></div>
+  </div></main>;
 }
 
-function TravellerCard({ person, index, serial, removable, onRemove, onUpdate }: { person: Traveller; index: number; serial: number; removable: boolean; onRemove: (index: number) => void; onUpdate: (index: number, key: Exclude<keyof Traveller, "kind">, value: string) => void }) {
-  return <div className="rounded-xl border bg-slate-50 p-4"><div className="mb-4 flex items-center justify-between"><div><b>{label[person.kind]} {serial > 1 ? serial : ""}</b><p className="text-xs text-slate-500">{hint[person.kind]}</p></div>{removable ? <button type="button" onClick={() => onRemove(index)} className="inline-flex items-center rounded-lg px-2 py-1 text-sm font-semibold text-destructive transition hover:bg-destructive/10"><Minus className="mr-1 size-4" />Remove</button> : null}</div><div className="grid gap-4 sm:grid-cols-2"><div><label className="text-sm font-semibold">Title{mark}</label><select value={person.title} onChange={(event) => onUpdate(index, "title", event.target.value)} className="mt-1 h-10 w-full rounded-md border bg-white px-3 text-sm"><option>Mr</option><option>Ms</option><option>Mrs</option></select></div><div><label className="text-sm font-semibold">Gender{mark}</label><select value={person.gender} onChange={(event) => onUpdate(index, "gender", event.target.value)} className="mt-1 h-10 w-full rounded-md border bg-white px-3 text-sm"><option value="M">Male</option><option value="F">Female</option></select></div><div><label className="text-sm font-semibold">First name{mark}</label><Input required value={person.firstName} onChange={(event) => onUpdate(index, "firstName", event.target.value)} className="mt-1" /></div><div><label className="text-sm font-semibold">Last name{mark}</label><Input required value={person.lastName} onChange={(event) => onUpdate(index, "lastName", event.target.value)} className="mt-1" /></div><div><label className="text-sm font-semibold">Date of birth{mark}</label><Input required type="date" value={person.dob} onChange={(event) => onUpdate(index, "dob", event.target.value)} className="mt-1" /></div></div></div>;
-}
-
-function JourneyReview({ journeys, fallback }: { journeys: Json[]; fallback?: Json }) {
-  const routes = journeys.length ? journeys : fallback ? [fallback] : [];
-  return <div className="mt-4 space-y-3">{routes.map((item, index) => <div key={`${String(item.Index || item.FlightNo || index)}-${index}`} className="rounded-xl border border-primary/10 bg-slate-50 p-4"><div className="flex gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Plane className="size-5" /></span><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-primary">Flight {index + 1}</p><b>{String(item.Airline || item.AirlineName || item.Provider || "Selected flight").split("|")[0]} {String(item.FlightNo || item.Number || "")}</b><p className="mt-1 text-sm text-slate-500">{String(item.DepartureCode || item.From || "Departure")} → {String(item.ArrivalCode || item.To || "Arrival")} · {String(item.Duration || "Fare details verified")}</p></div></div></div>)}</div>;
-}
