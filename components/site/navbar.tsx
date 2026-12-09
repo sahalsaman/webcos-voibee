@@ -294,13 +294,7 @@ export function Navbar({ showMobileNavigation = true }: { showMobileNavigation?:
               </div>
             )}
 
-            <Link
-              href={user ? profilePath : "/login"}
-              aria-label="Profile"
-              className="flex size-10 items-center justify-center rounded-full text-primary transition-colors hover:bg-secondary md:hidden"
-            >
-              {user ? <Avatar src={user.image} name={user.name ?? "User"} size={30} /> : <UserCircle className="size-5" />}
-            </Link>
+           
             <Button
               variant="ghost"
               size="icon"

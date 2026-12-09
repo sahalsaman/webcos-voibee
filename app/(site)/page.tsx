@@ -14,6 +14,8 @@ import { TripCard } from "@/components/trip/trip-card";
 import { VibeCircleCard } from "@/components/trip/vibe-circle-card";
 import { OfferCarousel, type OfferSlide } from "@/components/home/offer-carousel";
 import { ServiceTiles } from "@/components/home/service-tiles";
+import { SearchBar } from "@/components/home/search-bar";
+import { ExpandableText, SwipeRow } from "@/components/home/swipe-row";
 import { getHomeDestinations, getOfferCards, getTrips } from "@/lib/data";
 import { destinationImage } from "@/lib/images";
 import { normalizePackageHref, withCountryParam as hrefWithCountry } from "@/lib/utils";
@@ -97,6 +99,12 @@ export default async function HomePage({
 
   return (
     <main className="min-h-screen bg-white">
+      {/* Phones: search first, then quick links, then the banner (search sits inside the banner from sm up). */}
+      <div className="bg-gradient-to-b from-secondary/55 via-secondary/20 to-white px-4 pb-1 pt-5 sm:hidden">
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary/80">Escape · Explore · Belong</p>
+        <p className="mt-1 text-[26px] font-extrabold leading-tight tracking-tight text-slate-950">Where to next?</p>
+        <div className="mt-3"><SearchBar variant="compact" /></div>
+      </div>
       <ServiceTiles country={country} />
       <OfferCarousel offers={offers} />
 
@@ -118,8 +126,8 @@ export default async function HomePage({
       </section> */}
 
       {/* ---------------- Popular destinations ---------------- */}
-      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-        <div className="mb-8 flex items-end justify-between gap-4">
+      <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-12 lg:px-8">
+        <div className="mb-5 flex items-end justify-between gap-4 sm:mb-8">
           <div>
             <p className="text-sm font-bold uppercase tracking-[0.16em] text-primary">Explore more</p>
             <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Trending Holiday Destinations</h2>
@@ -130,6 +138,7 @@ export default async function HomePage({
           <DestinationSwitcher
             className="space-y-5"
             hasIndia={domesticDestinations.length > 0}
+            hasGlobal={internationalDestinations.length > 0}
             indiaLabel="Domestic"
             india={<DestinationCollage destinations={domesticDestinations} country="IN" />}
             global={<DestinationCollage destinations={internationalDestinations} country="INTL" />}
@@ -139,21 +148,21 @@ export default async function HomePage({
       </section>
 
       {/* ---------------- Package themes ---------------- */}
-      <section className="bg-white py-8 sm:py-20">
+      <section className="bg-white py-6 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto mb-9 max-w-2xl text-center">
+          <div className="mx-auto mb-5 max-w-2xl text-left sm:mb-9 sm:text-center">
             <p className="text-sm font-bold uppercase tracking-[0.16em] text-primary">Find your kind of holiday</p>
             <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Choose the trip mood that fits you</h2>
-            <p className="mt-3 text-sm leading-6 text-slate-500 sm:text-base">Pick a travel style and discover packages selected around the experience you want.</p>
+            <p className="mt-2 hidden text-sm leading-6 text-slate-500 sm:block sm:text-base">Pick a travel style and discover packages selected around the experience you want.</p>
           </div>
           <ThemeCarousel themes={TRIP_THEME_DETAILS} country={country} />
         </div>
       </section>
 
       {/* ---------------- Featured packages ---------------- */}
-      <section className="bg-white py-8 sm:py-12">
+      <section className="bg-white py-6 sm:py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-8 flex items-end justify-between gap-4 [&>div]:mb-0">
+          <div className="mb-5 flex items-end justify-between gap-4 [&>div]:mb-0">
             <SectionHeading
               title="Trending packages this season"
               subtitle="Our most-loved packages, ready to book."
@@ -164,14 +173,15 @@ export default async function HomePage({
                 View all <ArrowRight className="size-4" />
               </Link>
             </Button>
+            <Link href="/packages" className="flex shrink-0 items-center gap-1 pb-1 text-sm font-semibold text-primary sm:hidden">See all <ArrowRight className="size-4" /></Link>
           </div>
 
         {normalPackages.items.length > 0 ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {normalPackages.items.map((trip) => (
-                <TripCard key={trip._id} trip={trip} />
+            <SwipeRow label="Trending packages" className="sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3" itemClassName="sm:w-auto">
+              {normalPackages.items.map((trip) => (
+                <TripCard key={trip._id} trip={trip} compact />
               ))}
-            </div>
+            </SwipeRow>
           ) : (
             <EmptyState
               icon={Compass}
@@ -188,9 +198,9 @@ export default async function HomePage({
       </section>
 
       {/* ---------------- Voibee Vibe Circles ---------------- */}
-      <section className="py-8 sm:py-20">
+      <section className="py-6 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-8 flex items-end justify-between gap-4 [&>div]:mb-0">
+          <div className="mb-4 flex sm:mb-8 items-end justify-between gap-4 [&>div]:mb-0">
             <SectionHeading
               eyebrow="Travel your way"
               title="Voibee Vibe Circles"
@@ -206,11 +216,18 @@ export default async function HomePage({
               {vibeCircles.items.map((trip) => <VibeCircleCard key={trip._id} trip={trip} />)}
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-primary/25 bg-white/70 p-8 text-center text-sm text-slate-600">
-              New Vibe Circle journeys are coming soon.
-            </div>
+            <>
+              <div className="hidden rounded-2xl border border-dashed border-primary/25 bg-white/70 p-8 text-center text-sm text-slate-600 sm:block">
+                New Vibe Circle journeys are coming soon.
+              </div>
+              <Link href={hrefWithCountry("/vibe-circles", country)} className="flex items-center gap-3 rounded-2xl border border-primary/15 bg-primary/5 p-4 sm:hidden">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white text-primary shadow-sm"><Users className="size-5" /></span>
+                <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-900">Group journeys coming soon</span><span className="block text-xs text-slate-500">Find travel buddies who share your vibe</span></span>
+                <ArrowRight className="size-5 shrink-0 text-primary" />
+              </Link>
+            </>
           )}
-          <Button asChild variant="outline" className="mt-7 w-full sm:hidden">
+          <Button asChild variant="outline" className={vibeCircles.items.length ? "mt-7 w-full sm:hidden" : "hidden"}>
             <Link href={hrefWithCountry("/vibe-circles", country)}>Explore Voibee Vibe Circles <ArrowRight className="size-4" /></Link>
           </Button>
         </div>
@@ -219,7 +236,7 @@ export default async function HomePage({
       <HideInNativeApp>
       {/* ---------------- Moments ---------------- */}
       <section className="overflow-hidden bg-secondary/35 px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-        <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:items-center">
+        <div className="mx-auto grid max-w-7xl gap-6 sm:gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:items-center">
           <div className="max-w-xl lg:pr-8">
             <SectionHeading
               eyebrow="Join our travel community"
@@ -229,16 +246,16 @@ export default async function HomePage({
               titleSize="lg"
             />
             
-            <div className="mt-7 flex flex-wrap gap-3">
-            <a href="https://www.instagram.com/voibee_" target="_blank">  <Button type="button" size="lg" variant="default" className="rounded-full px-6">
-                <Camera className="size-5" /> Instagram
-              </Button></a>
-             <a href="https://www.facebook.com/voibee" target="_blank"> <Button type="button" size="lg" variant="outline" className="rounded-full px-6">
-                <Share2 className="size-5" /> Facebook
-              </Button></a>
+            <div className="mt-5 flex flex-wrap gap-3 sm:mt-7">
+              <Button asChild size="lg" variant="default" className="h-11 flex-1 rounded-full px-6 sm:flex-none">
+                <a href="https://www.instagram.com/voibee_" target="_blank" rel="noreferrer"><Camera className="size-5" /> Instagram</a>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="h-11 flex-1 rounded-full px-6 sm:flex-none">
+                <a href="https://www.facebook.com/voibee" target="_blank" rel="noreferrer"><Share2 className="size-5" /> Facebook</a>
+              </Button>
             </div>
           </div>
-          <div className="relative min-h-[330px] sm:min-h-[520px] lg:min-h-[600px]">
+          <div className="relative min-h-[240px] sm:min-h-[520px] lg:min-h-[600px]">
             <Image
         src="/moments-road-premium.webp"
         alt="Voibee travelers enjoying a premium Kerala road trip"
@@ -251,8 +268,8 @@ export default async function HomePage({
       </section>
 
       {/* ---------------- Why Voibee ---------------- */}
-      <section id="why" className="scroll-mt-32 px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-        <div className="mx-auto max-w-7xl px-1 py-6 sm:px-4 lg:px-6">
+      <section id="why" className="scroll-mt-32 px-4 py-5 sm:px-6 sm:py-12 lg:px-8">
+        <div className="mx-auto max-w-7xl rounded-2xl border border-border/60 bg-white px-1 py-3 shadow-sm sm:border-0 sm:px-4 sm:py-6 sm:shadow-none lg:px-6">
           {/* <div className="text-center">
             <p className="text-xs font-black uppercase tracking-[0.24em] text-primary">The Voibee advantage</p>
             <h2 className="mt-2 text-3xl font-black tracking-tight text-slate-900 dark:text-white sm:text-4xl">
@@ -263,7 +280,7 @@ export default async function HomePage({
             </p>
           </div> */}
 
-          <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-8 sm:gap-y-8 lg:grid-cols-4 lg:gap-x-12">
+          <div className="grid grid-cols-4 gap-1 sm:grid-cols-2 sm:gap-x-8 sm:gap-y-8 lg:grid-cols-4 lg:gap-x-12">
             <WhyStat image="/benefit-customisation.png" value="100%" label="Customisation" />
             <WhyStat image="/benefit-concierge.png" value="24×7" label="Travel concierge" />
 
@@ -286,22 +303,22 @@ export default async function HomePage({
       </section>
 
       {/* ---------------- Testimonials ---------------- */}
-      <section className="bg-white px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+      <section className="bg-white px-4 py-6 sm:px-6 sm:py-12 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <h2 className="sr-only">Loved by Voibee travellers</h2>
-          <div className="grid items-center gap-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12">
-            <div className="flex flex-col items-center text-center">
-              <p className="text-2xl font-black uppercase tracking-tight text-slate-950 sm:text-3xl">Excellent</p>
-              <ReviewStars className="mt-2 justify-center text-4xl" />
-              <p className="mt-2 text-sm font-medium text-slate-700">Loved by our travellers</p>
-              <GoogleWordmark className="mt-4 justify-center" />
+          <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-5 sm:gap-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12">
+            <div className="flex items-center justify-center gap-3 text-center sm:flex-col sm:gap-0">
+              <p className="text-xl font-black uppercase tracking-tight text-slate-950 sm:text-3xl">Excellent</p>
+              <ReviewStars className="justify-center text-2xl sm:mt-2 sm:text-4xl" />
+              <p className="hidden text-sm font-medium text-slate-700 sm:mt-2 sm:block">Loved by our travellers</p>
+              <GoogleWordmark className="justify-center sm:mt-4" />
             </div>
 
-            <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <SwipeRow label="Traveller reviews" className="sm:mx-0 sm:gap-4 sm:px-0" itemClassName="sm:w-[300px]" dotsClassName="lg:hidden">
               {TESTIMONIALS.map((testimonial) => (
                 <article
                   key={testimonial.name}
-                  className="flex min-h-[238px] w-[278px] shrink-0 snap-start flex-col rounded-2xl bg-slate-50 p-5 sm:w-[300px]"
+                  className="flex h-full min-h-[220px] flex-col rounded-2xl bg-slate-50 p-5"
                 >
                   <div className="flex items-start gap-3">
                     <span
@@ -318,21 +335,20 @@ export default async function HomePage({
                   </div>
                   <div className="mt-3 flex items-center gap-2">
                     <ReviewStars />
-                    <span className="flex size-4 items-center justify-center rounded-full bg-[#4285f4] text-[10px] font-black text-white">✓</span>
+                    <span className="flex size-4 items-center justify-center rounded-full bg-[#4285f4] text-[11px] font-black text-white">✓</span>
                   </div>
-                  <p className="mt-3 line-clamp-3 text-base font-medium leading-6 text-slate-900">{testimonial.text}</p>
-                  <button type="button" className="mt-auto pt-3 text-left text-sm font-medium text-slate-500">Read more</button>
+                  <ExpandableText text={testimonial.text} className="mt-3 text-base font-medium leading-6 text-slate-900" />
                 </article>
               ))}
-            </div>
+            </SwipeRow>
           </div>
         </div>
       </section>
 
       {/* ---------------- Final CTA ---------------- */}
-      <section className="px-4 py-10 sm:px-6 sm:py-20 lg:px-8">
+      <section className="px-4 py-6 sm:px-6 sm:py-20 lg:px-8">
         <div className="mx-auto grid max-w-7xl overflow-hidden rounded-2xl border border-border  shadow-xl shadow-slate-950/10 lg:grid-cols-[1fr_420px] bg-primary">
-          <div className="p-8 sm:p-10 lg:p-12 text-secondary">
+          <div className="p-6 sm:p-10 lg:p-12 text-secondary">
             <Badge variant="secondary" className="mb-5 w-fit">
               <Users className="size-3.5" /> Travel buddies are waiting
             </Badge>
@@ -342,7 +358,7 @@ export default async function HomePage({
             <p className="mt-4 max-w-2xl text-base leading-7 text-secondry sm:text-lg">
               Join group packages, choose custom-date experiences, or plan your own escape with like-minded TripMates.
             </p>
-            <div className="mt-7 flex flex-wrap gap-3">
+            <div className="mt-6 grid gap-3 sm:mt-7 sm:flex sm:flex-wrap">
               <Button asChild size="lg" variant="secondary">
                 <Link href={hrefWithCountry("/packages", country)}>
                   Join the community <ArrowRight className="size-4" />
@@ -364,10 +380,10 @@ export default async function HomePage({
 
 function WhyStat({ image, value, label }: { image: string; value: string; label: string }) {
   return (
-    <div className="group flex min-h-32 flex-col items-center justify-center px-3 py-4 text-center transition duration-300 hover:-translate-y-1 sm:min-h-44 sm:py-5">
-      <Image src={image} alt="" width={80} height={80} className="size-16 object-contain sm:size-20" />
-      <p className="mt-2 text-2xl font-black leading-none tracking-tight text-slate-950 sm:mt-4 sm:text-4xl">{value}</p>
-      <p className="mt-1 text-xs font-semibold text-slate-700 sm:mt-2 sm:text-base">{label}</p>
+    <div className="group flex flex-col items-center justify-start px-0.5 py-1 text-center transition duration-300 hover:-translate-y-1 sm:min-h-44 sm:justify-center sm:px-3 sm:py-5">
+      <Image src={image} alt="" width={80} height={80} className="size-10 object-contain sm:size-20" />
+      <p className="mt-1.5 text-lg font-black leading-none tracking-tight text-slate-950 sm:mt-4 sm:text-4xl">{value}</p>
+      <p className="mt-1 text-xs font-semibold leading-tight text-slate-700 sm:mt-2 sm:text-base">{label}</p>
     </div>
   );
 }
@@ -474,7 +490,7 @@ function SectionHeading({
           {eyebrow}
         </p>
       ) : null}
-      <h2 className={`text-2xl font-bold sm:text-3xl ${titleSize==="lg"? "text-4xl font-bold sm:text-6xl mb-4":""}`}>{title}</h2>
+      <h2 className={`text-2xl font-bold sm:text-3xl ${titleSize==="lg"? "text-3xl font-bold leading-tight sm:text-6xl mb-3 sm:mb-4":""}`}>{title}</h2>
       {subtitle ? (
         <p
           className={`mt-2 text-muted-foreground ${align === "center" ? "mx-auto max-w-2xl" : ""
@@ -485,7 +501,7 @@ function SectionHeading({
       ) : null}
        {description ? (
         <p
-          className={`mt-2 text-lg ${align === "center" ? "mx-auto max-w-2xl" : ""
+          className={`mt-2 text-base leading-7 sm:text-lg ${align === "center" ? "mx-auto max-w-2xl" : ""
             }`}
         >
           {description}

@@ -61,17 +61,17 @@ export default async function VibeCirclesPage({ searchParams }: { searchParams: 
   return (
     <main className="min-h-screen bg-white">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-10 pt-4 sm:pt-6">
-         <header className="relative mb-0 rounded-[28px] bg-slate-950 px-5 py-10 text-white shadow-xl sm:mb-22 sm:px-10 sm:py-16 lg:px-12 z-10"> <Image src={destinationImage("Rishikesh")} alt="Voibee Vibe Circles" fill priority className="object-cover rounded-[28px]" />
+         <header className="relative mb-0 rounded-3xl bg-slate-950 px-4 pb-12 pt-7 text-white shadow-xl sm:rounded-[28px] sm:mb-22 sm:px-10 sm:py-16 lg:px-12 z-10"> <Image src={destinationImage("Rishikesh")} alt="Voibee Vibe Circles" fill priority className="object-cover rounded-[28px]" />
           <div className="absolute inset-0 bg-slate-950/65 rounded-[28px]" />
           <div className="relative mx-auto max-w-3xl text-center">
-            <h1 className="text-3xl font-extrabold leading-tight sm:text-5xl">Voibee Vibe Circles</h1>
-            <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-white/85 sm:text-base">
+            <h1 className="text-2xl font-extrabold leading-tight sm:text-5xl">Voibee Vibe Circles</h1>
+            <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-white/85 sm:mt-3 sm:text-base">
               Community, senior-care, accessible and bespoke private journeys designed around the way you want to travel.
             </p>
-            <div className="mt-7 text-left"><SearchBar basePath="/vibe-circles" /></div>
+            <div className="mt-4 text-left sm:mt-7"><SearchBar basePath="/vibe-circles" /></div>
           
           </div>  
-          <div className="absolute left-6 right-6 z-40 mt-5 text-left sm:left-10 sm:right-10 lg:left-12 lg:right-12">
+          <div className="absolute left-2 right-2 z-40 mt-5 text-left sm:left-10 sm:right-10 lg:left-12 lg:right-12">
               <ThemeFilter
                 basePath="/vibe-circles"
                 selectedCategory={selectedCategory ?? ""}
@@ -83,7 +83,7 @@ export default async function VibeCirclesPage({ searchParams }: { searchParams: 
             </div>
         </header>
 
-<div className="mt-36 sm:mt-40 lg:mt-0"></div>
+<div className="mt-20 sm:mt-40 lg:mt-0"></div>
         <TripFilters
           key={JSON.stringify(linkParams)}
           basePath="/vibe-circles"
@@ -109,12 +109,21 @@ export default async function VibeCirclesPage({ searchParams }: { searchParams: 
             <Pagination base="/vibe-circles" params={linkParams} page={result.page} totalPages={result.totalPages} />
           </>
         ) : (
-          <EmptyState
-            icon={Compass}
-            title="No Vibe Circle packages match your filters"
-            description="Try another destination, travel date or budget."
-            action={<Button asChild variant="default"><Link href="/vibe-circles">Clear filters</Link></Button>}
-          />
+          Object.keys(linkParams).some((key) => key !== "c") ? (
+            <EmptyState
+              icon={Compass}
+              title="No Vibe Circle packages match your filters"
+              description="Try another destination, travel date or budget."
+              action={<Button asChild variant="default"><Link href="/vibe-circles">Clear filters</Link></Button>}
+            />
+          ) : (
+            <EmptyState
+              icon={Compass}
+              title="Vibe Circle journeys are coming soon"
+              description="Community, senior-care, accessible and private journeys are being prepared. Explore our holiday packages meanwhile."
+              action={<Button asChild variant="default"><Link href="/packages">Explore packages</Link></Button>}
+            />
+          )
         )}
       </div>
     </main>

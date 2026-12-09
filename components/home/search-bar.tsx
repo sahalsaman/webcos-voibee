@@ -47,7 +47,7 @@ function buildMonthOptions() {
   });
 }
 
-export function SearchBar({ basePath = "/packages" }: { basePath?: string }) {
+export function SearchBar({ basePath = "/packages", variant = "hero" }: { basePath?: string; variant?: "hero" | "compact" }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const visitorCountry = searchParams.get("c") ?? "IN";
@@ -202,7 +202,17 @@ export function SearchBar({ basePath = "/packages" }: { basePath?: string }) {
 
   return (
     <>
-      <button
+      {variant === "compact" ? (
+        <button
+          type="button"
+          onClick={openSearch}
+          className="flex w-full items-center gap-3 rounded-full border border-slate-200 bg-white py-1.5 pl-4 pr-1.5 text-left shadow-lg shadow-slate-900/5 transition active:scale-[0.99]"
+        >
+          <MapPin className="size-4 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1 truncate text-sm text-slate-500">{destination || "Search destinations, e.g. Goa"}</span>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Search className="size-4.5" /></span>
+        </button>
+      ) : <button
         type="button"
         onClick={openSearch}
         className="glass mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl p-3 text-left shadow-xl shadow-slate-950/10 dark:shadow-xl"
@@ -214,14 +224,14 @@ export function SearchBar({ basePath = "/packages" }: { basePath?: string }) {
         <span className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
           <Search className="size-5" />
         </span>
-      </button>
+      </button>}
 
       {open ? (
-        <div className="fixed inset-x-0 bottom-0 top-28 z-[60] flex items-start justify-center overflow-y-auto bg-slate-950/70 px-4 pb-8 pt-5 backdrop-blur-sm sm:pt-7" onMouseDown={() => setOpen(false)}>
+        <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-white sm:top-28 sm:z-[60] sm:bg-slate-950/70 sm:px-4 sm:pb-8 sm:pt-7 sm:backdrop-blur-sm" onMouseDown={() => setOpen(false)}>
           <form
             onSubmit={submit}
             onMouseDown={(event) => event.stopPropagation()}
-            className="max-h-[calc(100svh-140px)] w-full max-w-4xl overflow-hidden rounded-[28px] bg-white text-slate-900 shadow-2xl"
+            className="min-h-full w-full max-w-4xl overflow-hidden bg-white pt-[env(safe-area-inset-top)] text-slate-900 sm:min-h-0 sm:max-h-[calc(100svh-140px)] sm:rounded-[28px] sm:pt-0 sm:shadow-2xl"
           >
             <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-4 sm:px-7">
               <Search className="size-6 shrink-0 text-primary" />
@@ -243,7 +253,7 @@ export function SearchBar({ basePath = "/packages" }: { basePath?: string }) {
               </Button>
             </div>
 
-            <div className="max-h-[65vh] overflow-y-auto p-5 sm:p-7">
+            <div className="max-h-[calc(100svh-81px)] overflow-y-auto p-5 sm:max-h-[65vh] sm:p-7">
               <h3 className="mb-4 text-base font-bold text-slate-900">
                 {destination.trim().length >= 2 ? "Matching destinations" : "Popular destinations"}
               </h3>

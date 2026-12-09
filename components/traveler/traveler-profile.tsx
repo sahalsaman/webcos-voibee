@@ -1,7 +1,7 @@
 "use client";
 
 import { signOut } from "next-auth/react";
-import { ChevronRight, CircleHelp, Heart, LogOut, Luggage, Mail, Settings, ShieldCheck, UserRound } from "lucide-react";
+import { ChevronRight, CircleHelp, FileText, Heart, LogOut, Luggage, Mail, MessageCircleQuestion, Settings, ShieldCheck, UserRound } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
@@ -33,9 +33,10 @@ export function TravelerProfile({ user }: { user: ProfileUser }) {
         <div className="mb-3 flex items-center gap-2"><span className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary"><UserRound className="size-4.5" /></span><h2 className="text-sm font-semibold">Personal information</h2></div>
         <div className="space-y-2 text-sm"><p className="flex items-center gap-2 text-muted-foreground"><Mail className="size-4" /> <span className="truncate">{email}</span></p><p className="text-xs text-muted-foreground">Your account details are protected and used for bookings and travel updates.</p></div>
       </div>
-      <ProfileRow icon={Luggage} label="My Bookings" description="Holidays, flights, hotels and activities you booked" href="/traveler/bookings" />
-      <ProfileRow icon={Heart} label="Wishlist" description="Packages you saved for later" href="/traveler/wishlist" />
-      <ProfileRow icon={Settings} label="Settings" description="Manage preferences and notifications" onClick={() => {}} />
+   <ProfileRow icon={Heart} label="Wishlist" description="Packages you saved for later" href="/traveler/wishlist" />
+     <ProfileRow icon={MessageCircleQuestion} label="FAQ" description="Answers to common booking and travel questions" href="/faq" />
+      <ProfileRow icon={ShieldCheck} label="Privacy policy" description="How we collect and protect your data" href="/privacy-policy" />
+      <ProfileRow icon={FileText} label="Terms & conditions" description="Booking, payment and cancellation terms" href="/terms-and-conditions" />
       <ProfileRow icon={CircleHelp} label="Help & support" description="Get help with a booking or your account" href="mailto:support@voibee.com?subject=Voibee%20support%20request" />
       <ProfileRow icon={LogOut} label="Log out" danger onClick={() => signOut({ callbackUrl: "/" })} />
     </div>

@@ -96,11 +96,21 @@ export declare function getResellableTrips(partnerId: string): Promise<{
 }[]>;
 export declare function getTravelerBookings(userId: string): Promise<any[]>;
 export declare function getTravelerAllBookings(): Promise<TravelerAllBookings>;
+export type TravelerBookingKind = "package" | "flight" | "hotel" | "activity";
+export type TravelerBookingDetail = {
+    kind: TravelerBookingKind; reference: string; title: string; subtitle: string; image: string; link: string;
+    status: string; paymentStatus: string; bookedOn: string; startDate: string | null; endDate: string | null; amount: number; currency: string;
+    contact: { name: string; email: string; phone: string }; partySummary: string;
+    travellers: { name: string; type: string; details: { label: string; value: string }[] }[];
+    sections: { title: string; items: { label: string; value: string }[] }[];
+    journeys: { label: string; from: string; to: string; fromCity: string; toCity: string; departure: string; arrival: string; stops: number; segments: { airline: string; flightNo: string; from: string; to: string; departure: string; arrival: string; duration: string; cabin: string; pnr: string; departureTerminal: string; arrivalTerminal: string }[] }[];
+};
+export declare function getTravelerBookingDetail(kind: TravelerBookingKind, reference: string): Promise<TravelerBookingDetail>;
 export type TravelerFlightJourney = { label: string; from: string; to: string; fromCity: string; toCity: string; departure: string; arrival: string; stops: number; airline: string; flightNo: string; pnr: string };
 export type TravelerAllBookings = {
     packages: any[];
     flights: { transactionId: number; tui: string; status: "confirmed" | "in_progress" | "failed"; paymentStatus: string; amount: number; currency: string; bookedOn: string; travellers: number; journeys: TravelerFlightJourney[] }[];
-    hotels: { _id: string; trackingNumber: string; confirmationNumber?: string; hotelName: string; destination: string; checkIn: string; checkOut: string; rooms?: number; guests?: number; roomType?: string; mealPlan?: string; amount?: number; price?: number; status: string; paymentStatus?: string; createdAt: string }[];
+    hotels: { _id: string; trackingNumber: string; hotel?: { images?: string[] } | null; confirmationNumber?: string; hotelName: string; destination: string; checkIn: string; checkOut: string; rooms?: number; guests?: number; roomType?: string; mealPlan?: string; amount?: number; price?: number; status: string; paymentStatus?: string; createdAt: string }[];
     activities: { _id: string; bookingNumber: string; activity?: { title: string; images?: string[]; destination?: string; duration?: string } | null; activityDate: string; timeSlot?: string; totalParticipants: number; totalAmount: number; status: string; paymentStatus: string }[];
     transports: { bookingNumber: string; status: string; packageTitle?: string; packageSlug?: string; destination?: string; startDate?: string; endDate?: string; vehicle: { name?: string; type?: string; image?: string; capacity?: number; units: string[] } }[];
 };

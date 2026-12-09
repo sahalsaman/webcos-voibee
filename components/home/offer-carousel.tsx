@@ -43,7 +43,7 @@ export function OfferCarousel({ offers }: { offers: OfferSlide[] }) {
 
   return (
     <section
-      className="mx-auto max-w-[1440px] px-3 pb-8 pt-4 sm:px-5 sm:pt-6 lg:px-8"
+      className="mx-auto max-w-[1440px] px-4 pb-6 pt-4 sm:px-5 sm:pb-8 sm:pt-6 lg:px-8"
       aria-roledescription="carousel"
       aria-label="Featured travel banners"
       onMouseEnter={() => setPaused(true)}
@@ -53,7 +53,7 @@ export function OfferCarousel({ offers }: { offers: OfferSlide[] }) {
         if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
       }}
     >
-      <div className="relative min-h-[360px] overflow-hidden rounded-[26px] bg-slate-950 shadow-2xl shadow-slate-900/15 sm:min-h-[clamp(540px,calc(100svh-140px),680px)]">
+      <div className="relative min-h-[220px] overflow-hidden rounded-3xl bg-slate-950 shadow-xl sm:rounded-[26px] sm:shadow-2xl shadow-slate-900/15 sm:min-h-[clamp(540px,calc(100svh-140px),680px)]">
         {slides.map((offer, index) => {
           const visible = index === active;
 
@@ -77,32 +77,32 @@ export function OfferCarousel({ offers }: { offers: OfferSlide[] }) {
               <div className="absolute inset-0 bg-gradient-to-r from-slate-950/82 via-slate-950/50 to-slate-950/12" />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-slate-950/15" />
 
-              <div className="relative mx-auto flex min-h-[310px] max-w-7xl items-center px-5 pb-26 pt-10 sm:min-h-[clamp(540px,calc(100svh-140px),680px)] sm:px-10 sm:pb-40 sm:pt-14 lg:px-16 lg:pb-44">
+              <div className="relative mx-auto flex min-h-[220px] max-w-7xl items-end px-5 pb-9 pt-6 sm:items-center sm:min-h-[clamp(540px,calc(100svh-140px),680px)] sm:px-10 sm:pb-40 sm:pt-14 lg:px-16 lg:pb-44">
                 <div className="max-w-2xl text-white">
-                  <p className="mb-4 text-xs font-bold uppercase tracking-[0.24em] text-secondary sm:text-sm">
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-secondary sm:mb-4 sm:text-sm sm:tracking-[0.24em]">
                     Curated journeys by Voibee
                   </p>
-                  <h1 className="text-2xl font-semibold leading-[1.08] tracking-tight sm:text-6xl">
+                  <h1 className="line-clamp-2 text-xl font-bold leading-tight tracking-tight sm:line-clamp-none sm:text-6xl sm:font-semibold sm:leading-[1.08]">
                     {offer.title}
                   </h1>
                   <p className="mt-5 hidden sm:block max-w-xl text-base leading-7 text-white/85 sm:text-xl sm:leading-8">
                     {offer.description}
                   </p>
-                  <div className="mt-7 flex flex-wrap items-center gap-3">
+                  <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-7 sm:gap-3">
                     <Button asChild size="lg" className="hidden sm:flex items-center rounded-full bg-white px-6 text-primary shadow-lg hover:bg-secondary">
                       <Link href={offer.href} tabIndex={visible ? 0 : -1}>
                         {offer.ctaLabel ?? "Explore packages"}
                         <ArrowRight className="size-4" />
                       </Link>
                     </Button>
-                     <Button asChild size="sm" className="sm:hidden rounded-full bg-white py-2 text-primary shadow-lg hover:bg-secondary">
+                     <Button asChild size="sm" className="h-8 rounded-full bg-white px-3.5 text-xs text-primary shadow-lg hover:bg-secondary sm:hidden">
                       <Link href={offer.href} tabIndex={visible ? 0 : -1}>
                         {offer.ctaLabel ?? "Explore packages"}
                         <ArrowRight className="size-4" />
                       </Link>
                     </Button>
                     {offer.price ? (
-                      <span className="rounded-full border border-white/25 bg-black/20 px-4 py-2 text-sm font-bold text-white backdrop-blur-md">
+                      <span className="rounded-full border border-white/25 bg-black/20 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-md sm:px-4 sm:py-2 sm:text-sm">
                         {offer.price}
                       </span>
                     ) : null}
@@ -113,7 +113,7 @@ export function OfferCarousel({ offers }: { offers: OfferSlide[] }) {
           );
         })}
 
-        <div className="absolute inset-x-4 bottom-7 z-30 mx-auto max-w-4xl sm:bottom-9">
+        <div className="absolute inset-x-4 bottom-7 z-30 mx-auto hidden max-w-4xl sm:bottom-9 sm:block">
           <SearchBar />
         </div>
 
@@ -125,16 +125,18 @@ export function OfferCarousel({ offers }: { offers: OfferSlide[] }) {
             <button type="button" className="absolute right-3 top-1/2 z-30 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/20 text-white backdrop-blur-md transition hover:bg-white hover:text-slate-950 sm:right-5" onClick={() => move(1)} aria-label="Next banner">
               <ChevronRight className="size-5" />
             </button> */}
-            <div className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 gap-2 sm:bottom-4">
+            <div className="absolute bottom-1.5 left-1/2 z-30 flex -translate-x-1/2 sm:bottom-2.5">
               {slides.map((offer, index) => (
                 <button
                   key={`${offer.title}-dot`}
                   type="button"
-                  className={cn("h-1.5 rounded-full shadow-sm transition-all", index === active ? "w-8 bg-white" : "w-2 bg-white/55 hover:bg-white/80")}
+                  className="group flex h-6 min-w-6 items-center justify-center px-1"
                   onClick={() => setActive(index)}
                   aria-label={`Show banner ${index + 1}`}
                   aria-current={index === active ? "true" : undefined}
-                />
+                >
+                  <span className={cn("block h-1.5 rounded-full shadow-sm transition-all", index === active ? "w-8 bg-white" : "w-2 bg-white/55 group-hover:bg-white/80")} />
+                </button>
               ))}
             </div>
           </>

@@ -39,6 +39,7 @@ export function TripFilters({
   const [view, setView] = useState(initialFilters.view || "grid");
   const [compare, setCompare] = useState(initialFilters.compare === "1");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const activeMobileFilters = [initialFilters.startDate || initialFilters.endDate, initialFilters.minPrice || initialFilters.maxPrice, initialFilters.sort && initialFilters.sort !== "newest"].filter(Boolean).length;
 
   function apply(overrides: Partial<TripFilterValues> = {}) {
     const next = new URLSearchParams();
@@ -59,7 +60,7 @@ export function TripFilters({
   }
 
   return (
-    <div className="mb-8 pt-4 md:pt-0">
+    <div className="mb-5 pt-3 sm:mb-8 sm:pt-4 md:pt-0">
     
 
       <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -109,10 +110,12 @@ export function TripFilters({
         <button
           type="button"
           onClick={() => setMobileFiltersOpen(true)}
-          className="fixed bottom-34 right-4 z-50 flex size-10 items-center justify-center rounded-xl border border-border bg-card text-primary shadow-lg sm:hidden"
-          aria-label="Open package filters"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-semibold text-slate-800 shadow-sm sm:hidden"
+          aria-label="Open package filters and sort"
         >
-          <Filter className="size-4" />
+          <Filter className="size-4 text-primary" />
+          Filters &amp; sort
+          {activeMobileFilters ? <span className="flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">{activeMobileFilters}</span> : null}
         </button>
         <label className=" cursor-pointer items-center gap-2 whitespace-nowrap text-sm font-semibold hidden lg:flex" aria-label="Compare packages">
           <input

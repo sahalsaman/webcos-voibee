@@ -47,17 +47,17 @@ export function ThemeFilter({
   }
 
   return (
-    <div className={`mx-auto max-w-full rounded-2xl bg-white/95 p-2 shadow-md backdrop-blur-sm ${fitContent ? "w-fit" : "w-full"}`}>
-      <div className="flex flex-wrap items-stretch justify-center gap-.5 sm:gap-3">
+    <div className={`mx-auto max-w-full rounded-2xl bg-white/95 p-1.5 shadow-md backdrop-blur-sm sm:p-2 ${fitContent ? "w-full sm:w-fit" : "w-full"}`}>
+      <div className="relative flex snap-x items-stretch justify-start gap-1 overflow-x-auto [scrollbar-width:none] sm:flex-wrap sm:justify-center sm:gap-3 sm:overflow-visible [&::-webkit-scrollbar]:hidden">
           <button
             type="button"
             onClick={() => applyCategory("")}
             aria-pressed={!selectedCategory}
             title="All packages"
-            className={`group flex min-h-[84px] w-[78px] flex-col items-center justify-center gap-1 rounded-xl py-2 text-center transition sm:w-[108px] ${!selectedCategory ? "bg-secondary text-primary" : "bg-transparent text-slate-700 hover:bg-secondary/40"}`}
+            className={`group flex min-h-[84px] w-[80px] shrink-0 snap-start flex-col items-center justify-center gap-1 rounded-xl py-2 text-center transition sm:w-[108px] ${!selectedCategory ? "bg-secondary text-primary" : "bg-transparent text-slate-700 hover:bg-secondary/40"}`}
           >
             <Image src="/filter-all-packages.png" alt="" width={48} height={48} className="size-10 object-contain transition-transform group-hover:scale-105 sm:size-11" />
-            <span className="text-[11px] font-extrabold leading-tight text-slate-800">All packages</span>
+            <span className="text-xs font-extrabold leading-tight text-slate-800">All packages</span>
             <span className="sr-only">{totalCount} packages</span>
           </button>
           {categories.map((item) => {
@@ -69,10 +69,10 @@ export function ThemeFilter({
                 onClick={() => applyCategory(item.label)}
                 aria-pressed={active}
                 title={`${item.label} · ${categoryCounts[item.label] ?? 0} packages`}
-                className={`group flex min-h-[84px] w-[78px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center transition sm:w-[108px] sm:px-2 ${active ? "bg-secondary text-primary" : "bg-transparent text-slate-700 hover:bg-secondary/40"}`}
+                className={`group flex min-h-[84px] w-[80px] shrink-0 snap-start flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center transition sm:w-[108px] sm:px-2 ${active ? "bg-secondary text-primary" : "bg-transparent text-slate-700 hover:bg-secondary/40"}`}
               >
                 <Image src={FILTER_IMAGES[item.label] ?? "/filter-all-packages.png"} alt="" width={56} height={56} className="size-10 object-contain transition-transform group-hover:scale-105 sm:size-13" />
-                <span className="line-clamp-2 text-[11px] font-extrabold leading-tight text-slate-800">{item.label}</span>
+                <span className="line-clamp-2 text-xs font-extrabold leading-tight text-slate-800">{item.label}</span>
                 <span className="sr-only">{categoryCounts[item.label] ?? 0} packages</span>
               </button>
             );
