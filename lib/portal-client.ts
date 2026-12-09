@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { toPortalCookieHeader } from "@/lib/auth-cookies";
 import { unstable_cache } from "next/cache";
 
 type PortalPayload<T> = { success: boolean; data?: T; message?: string };
@@ -137,7 +138,7 @@ export async function portalCall<T>(operation: string, args: unknown[] = []): Pr
       headers: {
         "Content-Type": "application/json",
         "x-business-slug": business,
-        cookie: incoming.get("cookie") || "",
+        cookie: toPortalCookieHeader(incoming.get("cookie")),
       },
       body: JSON.stringify({ operation, args }),
     });
@@ -161,13 +162,14 @@ export async function portalSession() {
   const incoming = await headers();
   const business = process.env.PORTAL_BUSINESS_SLUG;
   if (!business) return null;
+  const cookie = toPortalCookieHeader(incoming.get("cookie"));
+  if (!/authjs\.session-token/.test(cookie)) return null;
   try {
-    const response = await fetchPortal("/api/auth/session", {
-      headers: {
-        "x-business-slug": business,
-        cookie: incoming.get("cookie") || "",
-      },
-    });
+    const request = (timeoutMs: number) => fetchPortal("/api/auth/session", { headers: { "x-business-slug": business, cookie } }, timeoutMs);
+    // A slow Portal (cold start, dev compile) must not look like a sign-out:
+    // retry once with a longer timeout before giving up.
+    let response = await request(8_000).catch(() => null);
+    if (!response || response.status >= 500) response = await request(20_000);
     if (!response.ok) return null;
     const session = await response.json();
     const role = session?.user?.role;

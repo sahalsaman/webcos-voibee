@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { travelerRegisterSchema, type TravelerRegisterInput } from "@/lib/validations";
 import { appConfig } from "@/app/app,config";
-import { portalFetch } from "@/lib/portal-api-client";
+import { authFetch, portalFetch } from "@/lib/portal-api-client";
 
 type Country = { name: string; phoneCode: string; flag: string };
 
@@ -39,7 +39,7 @@ function RegisterForm() {
     if (!/^[1-9]\d{6,14}$/.test(mobile.replace(/\D/g, ""))) return toast.error("Enter a valid mobile number.");
     setLoading(true);
     try {
-      const response = await portalFetch("/api/auth/phone/request", { method: "POST", body: JSON.stringify({ mobile, purpose: "register" }) });
+      const response = await authFetch("/api/auth/phone/request", { method: "POST", body: JSON.stringify({ phone: mobile, purpose: "register" }) });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || "Could not send the WhatsApp code");
       setStep("otp");
@@ -58,10 +58,10 @@ function RegisterForm() {
     setLoading(true);
     try {
       const values = getValues();
-      const response = await portalFetch("/api/auth/register", { method: "POST", body: JSON.stringify({ name: values.name, mobile: values.mobile, otp, role: "tenant_traveler" }) });
+      const response = await authFetch("/api/auth/register", { method: "POST", body: JSON.stringify({ name: values.name, phone: values.mobile, otp, role: "tenant_traveler" }) });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || "Registration failed");
-      const session = await signIn("credentials", { mobile: values.mobile, otp, redirect: false });
+      const session = await signIn("credentials", { phone: values.mobile, otp, redirect: false });
       if (session?.error) throw new Error("Your account was created, but we could not sign you in. Please log in with your phone number.");
       toast.success("Account created. Happy travels!");
       router.push("/"); router.refresh();

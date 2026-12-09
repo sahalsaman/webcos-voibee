@@ -16,8 +16,8 @@ const COUNTRY_HEADERS = [
 ];
 function hasSessionCookie(req: NextRequest) {
   return (
-    req.cookies.has("authjs.session-token") ||
-    req.cookies.has("__Secure-authjs.session-token")
+    req.cookies.has("voibee-auth.session-token") ||
+    req.cookies.has("__Secure-voibee-auth.session-token")
   );
 }
 

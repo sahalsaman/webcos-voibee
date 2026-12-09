@@ -1,102 +1,151 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { CheckCircle2, ShoppingBag, Calendar, MapPin } from "lucide-react";
+import { BedDouble, Bus, Calendar, CheckCircle2, Clock, MapPin, Mountain, Package, Plane, ShoppingBag, Users } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { requireRole } from "@/lib/session";
-import { getTravelerBookings } from "@/lib/dashboard";
-import { formatINR, formatDate } from "@/lib/utils";
+import { getTravelerAllBookings } from "@/lib/dashboard";
+import { formatINR, formatDate, cn } from "@/lib/utils";
+import type { TravelerAllBookings } from "@/types/portal/dashboard";
 
 const FALLBACK = "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=300&q=60";
+const TABS = [
+  { key: "all", label: "All", icon: ShoppingBag },
+  { key: "packages", label: "Holiday packages", icon: Package },
+  { key: "flights", label: "Flights", icon: Plane },
+  { key: "hotels", label: "Hotels", icon: BedDouble },
+  { key: "activities", label: "Activities", icon: Mountain },
+  { key: "transport", label: "Transportation", icon: Bus },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
 
-interface Booking {
-  _id: string;
-  bookingNumber: string;
-  trip?: { title: string; destination: string; images: string[]; slug: string; startDate: string; endDate: string };
-  seats: number;
-  totalAmount: number;
-  status: string;
-  paymentStatus: string;
-  createdAt: string;
+interface PackageBooking {
+  _id: string; bookingNumber: string; seats: number; totalAmount: number; status: string; paymentStatus: string; createdAt: string; travelStartDate?: string | null; travelEndDate?: string | null;
+  trip?: { title: string; destination: string; images: string[]; slug: string; startDate: string; endDate: string } | null;
+}
+const clock = (value: string) => new Date(value.slice(0, 19)).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+const flightStatus = (status: string) => (status === "in_progress" ? "pending" : status === "failed" ? "failed" : "confirmed");
+
+function Thumb({ src, icon: Icon }: { src?: string; icon: typeof Package }) {
+  return src
+    ? <Image src={src} alt="" width={120} height={90} className="h-24 w-full rounded-lg object-cover sm:w-32" />
+    : <div className="flex h-24 w-full items-center justify-center rounded-lg bg-primary/5 text-primary sm:w-32"><Icon className="size-8" /></div>;
+}
+function Row({ thumb, title, status, meta, amount, action }: { thumb: React.ReactNode; title: React.ReactNode; status: string; meta: React.ReactNode[]; amount?: number; action?: React.ReactNode }) {
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
+        {thumb}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{title}</h3><StatusBadge status={status} /></div>
+          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">{meta.filter(Boolean).map((item, index) => <span key={index} className="flex items-center gap-1">{item}</span>)}</div>
+        </div>
+        <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
+          {amount !== undefined ? <span className="text-lg font-bold">{formatINR(amount)}</span> : null}
+          {action}
+        </div>
+      </CardContent>
+    </Card>
+  );
 }
 
-export default async function MyBookingsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ success?: string }>;
-}) {
-  const user = await requireRole(["traveler"]);
-  const { success } = await searchParams;
-  const bookings = (await getTravelerBookings(user.id)) as Booking[];
+export default async function MyBookingsPage({ searchParams }: { searchParams: Promise<{ success?: string; tab?: string }> }) {
+  await requireRole(["traveler"]);
+  const { success, tab: rawTab } = await searchParams;
+  const tab: Tab = TABS.some((item) => item.key === rawTab) ? rawTab as Tab : "all";
+  const data: TravelerAllBookings = await getTravelerAllBookings().catch(() => ({ packages: [], flights: [], hotels: [], activities: [], transports: [] }));
+  const packages = data.packages as PackageBooking[];
+  const counts: Record<Tab, number> = {
+    all: packages.length + data.flights.length + data.hotels.length + data.activities.length,
+    packages: packages.length, flights: data.flights.length, hotels: data.hotels.length, activities: data.activities.length, transport: data.transports.length,
+  };
+  const show = (key: Tab) => tab === "all" || tab === key;
+
+  const packageRows = packages.map((b) => (
+    <Row key={`p-${b._id}`} thumb={<Thumb src={b.trip?.images?.[0] || FALLBACK} icon={Package} />} title={b.trip?.title ?? "Holiday package"} status={b.status}
+      meta={[<Fragment key="m1"><MapPin className="size-3.5" />{b.trip?.destination}</Fragment>, <Fragment key="m2"><Calendar className="size-3.5" />{formatDate(b.travelStartDate || b.trip?.startDate || b.createdAt)}</Fragment>, <Fragment key="m3"><Users className="size-3.5" />{b.seats} traveller(s)</Fragment>, <span key="m4" className="font-mono">{b.bookingNumber}</span>]}
+      amount={b.totalAmount} action={b.trip ? <Button asChild variant="outline" size="sm"><Link href={`/packages/${b.trip.slug}`}>View package</Link></Button> : null} />
+  ));
+  const flightRows = data.flights.map((f) => {
+    const first = f.journeys[0];
+    const last = f.journeys[f.journeys.length - 1];
+    const route = f.journeys.length > 1 && first && last && last.to === first.from ? `${first.from} ⇄ ${first.to}` : f.journeys.map((j) => `${j.from} → ${j.to}`).join(", ");
+    return (
+      <Row key={`f-${f.transactionId}`} thumb={<Thumb icon={Plane} />} title={route || "Flight"} status={flightStatus(f.status)}
+        meta={[...f.journeys.map((j, ji) => <Fragment key={`j${ji}`}><Plane className="size-3.5" />{j.label}: {j.airline} {j.flightNo} · {formatDate(j.departure)} {clock(j.departure)}{j.pnr ? ` · PNR ${j.pnr}` : ""}</Fragment>), <Fragment key="m6"><Users className="size-3.5" />{f.travellers} traveller(s)</Fragment>, <span key="m7" className="font-mono">Ref {f.transactionId}</span>]}
+        amount={f.amount} action={<Button asChild variant="outline" size="sm"><Link href={`/flights/booking-status?transactionId=${f.transactionId}&tui=${encodeURIComponent(f.tui)}`}>View ticket</Link></Button>} />
+    );
+  });
+  const hotelRows = data.hotels.map((h) => (
+    <Row key={`h-${h._id}`} thumb={<Thumb icon={BedDouble} />} title={h.hotelName} status={h.status}
+      meta={[<Fragment key="m8"><MapPin className="size-3.5" />{h.destination}</Fragment>, <Fragment key="m9"><Calendar className="size-3.5" />{formatDate(h.checkIn)} – {formatDate(h.checkOut)}</Fragment>, h.rooms ? <Fragment key="m10">{h.rooms} room(s){h.roomType ? ` · ${h.roomType}` : ""}</Fragment> : null, h.guests ? <Fragment key="m11"><Users className="size-3.5" />{h.guests} guest(s)</Fragment> : null, <span key="m12" className="font-mono">{h.confirmationNumber || h.trackingNumber}</span>]}
+      amount={h.amount || h.price} />
+  ));
+  const activityRows = data.activities.map((a) => (
+    <Row key={`a-${a._id}`} thumb={<Thumb src={a.activity?.images?.[0]} icon={Mountain} />} title={a.activity?.title ?? "Activity"} status={a.status}
+      meta={[a.activity?.destination ? <Fragment key="m13"><MapPin className="size-3.5" />{a.activity.destination}</Fragment> : null, <Fragment key="m14"><Calendar className="size-3.5" />{formatDate(a.activityDate)}</Fragment>, a.timeSlot ? <Fragment key="m15"><Clock className="size-3.5" />{a.timeSlot}</Fragment> : null, <Fragment key="m16"><Users className="size-3.5" />{a.totalParticipants} participant(s)</Fragment>, <span key="m17" className="font-mono">{a.bookingNumber}</span>]}
+      amount={a.totalAmount} />
+  ));
+  const transportRows = data.transports.map((t, index) => (
+    <Row key={`t-${t.bookingNumber}-${index}`} thumb={<Thumb src={t.vehicle.image} icon={Bus} />} title={[t.vehicle.name, t.vehicle.type].filter(Boolean).join(" · ") || "Transport"} status={t.status}
+      meta={[<Fragment key="m18"><Package className="size-3.5" />Included in {t.packageTitle}</Fragment>, t.destination ? <Fragment key="m19"><MapPin className="size-3.5" />{t.destination}</Fragment> : null, t.startDate ? <Fragment key="m20"><Calendar className="size-3.5" />{formatDate(t.startDate)}{t.endDate ? ` – ${formatDate(t.endDate)}` : ""}</Fragment> : null, t.vehicle.units.length ? <Fragment key="m21">{t.vehicle.units.join(", ")}</Fragment> : null, t.vehicle.capacity ? <Fragment key="m22"><Users className="size-3.5" />Up to {t.vehicle.capacity} passengers</Fragment> : null, <span key="m23" className="font-mono">{t.bookingNumber}</span>]}
+      action={t.packageSlug ? <Button asChild variant="outline" size="sm"><Link href={`/packages/${t.packageSlug}`}>View package</Link></Button> : null} />
+  ));
+
+  const sections: Array<[Tab, string, React.ReactNode[]]> = [
+    ["packages", "Holiday packages", packageRows], ["flights", "Flights", flightRows], ["hotels", "Hotels", hotelRows],
+    ["activities", "Activities", activityRows], ["transport", "Transportation", transportRows],
+  ];
+  const visible = sections.filter(([key]) => show(key) && (tab !== "all" || key !== "transport"));
+  const nothing = visible.every(([, , rows]) => !rows.length);
+  const empty: Record<Tab, { title: string; text: string; href: string; cta: string }> = {
+    all: { title: "No bookings yet", text: "Your packages, flights, hotels and activities will show up here.", href: "/packages", cta: "Explore packages" },
+    packages: { title: "No holiday packages yet", text: "Booked holiday packages show up here.", href: "/packages", cta: "Explore packages" },
+    flights: { title: "No flights yet", text: "Booked flights and their e-tickets show up here.", href: "/flights", cta: "Search flights" },
+    hotels: { title: "No hotel stays yet", text: "Hotel bookings show up here.", href: "/hotels", cta: "Find hotels" },
+    activities: { title: "No activities yet", text: "Booked activities show up here.", href: "/activities", cta: "Explore activities" },
+    transport: { title: "No transportation yet", text: "Vehicles included in your booked holiday packages show up here.", href: "/packages", cta: "Explore packages" },
+  };
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">My Bookings</h1>
-        <p className="text-muted-foreground">{bookings.length} booking(s)</p>
+        <p className="text-muted-foreground">{counts.all} booking(s)</p>
       </div>
 
       {success ? (
         <Card className="border-success/40 bg-success/5">
           <CardContent className="flex items-center gap-3 p-4">
             <CheckCircle2 className="size-5 text-success" />
-            <p className="text-sm">
-              Booking <span className="font-mono font-semibold">{success}</span> confirmed.
-              A confirmation has been sent to your email.
-            </p>
+            <p className="text-sm">Booking <span className="font-mono font-semibold">{success}</span> confirmed. A confirmation has been sent to your email.</p>
           </CardContent>
         </Card>
       ) : null}
 
-      {bookings.length ? (
-        <div className="space-y-4">
-          {bookings.map((b) => (
-            <Card key={b._id}>
-              <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-                <Image
-                  src={b.trip?.images?.[0] || FALLBACK}
-                  alt=""
-                  width={120}
-                  height={90}
-                  className="h-24 w-full rounded-lg object-cover sm:w-32"
-                />
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-semibold">{b.trip?.title ?? "Package"}</h3>
-                    <StatusBadge status={b.status} />
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1"><MapPin className="size-3.5" /> {b.trip?.destination}</span>
-                    <span className="flex items-center gap-1"><Calendar className="size-3.5" /> {b.trip ? formatDate(b.trip.startDate) : "—"}</span>
-                    <span>{b.seats} seat(s)</span>
-                    <span className="font-mono">{b.bookingNumber}</span>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
-                  <span className="text-lg font-bold">{formatINR(b.totalAmount)}</span>
-                  {b.trip ? (
-                    <Button asChild variant="outline" size="sm">
-                      <Link href={`/packages/${b.trip.slug}`}>View package</Link>
-                    </Button>
-                  ) : null}
-                </div>
-              </CardContent>
-            </Card>
+      <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Booking type">
+        {TABS.map((item) => (
+          <Link key={item.key} href={item.key === "all" ? "/traveler/bookings" : `/traveler/bookings?tab=${item.key}`} aria-current={tab === item.key ? "page" : undefined}
+            className={cn("flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors", tab === item.key ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted")}>
+            <item.icon className="size-4" />{item.label}<span className={cn("rounded-full px-1.5 text-xs", tab === item.key ? "bg-white/20" : "bg-muted")}>{counts[item.key]}</span>
+          </Link>
+        ))}
+      </nav>
+
+      {nothing ? (
+        <EmptyState icon={ShoppingBag} title={empty[tab].title} description={empty[tab].text} action={<Button asChild variant="default"><Link href={empty[tab].href}>{empty[tab].cta}</Link></Button>} />
+      ) : (
+        <div className="space-y-6">
+          {visible.filter(([, , rows]) => rows.length).map(([key, title, rows]) => (
+            <section key={key} className="space-y-3">
+              {tab === "all" ? <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{title}</h2> : null}
+              <div className="space-y-4">{rows}</div>
+            </section>
           ))}
         </div>
-      ) : (
-        <EmptyState
-          icon={ShoppingBag}
-          title="No bookings yet"
-          description="Your booked packages will show up here."
-          action={
-            <Button asChild variant="default">
-              <Link href="/packages">Explore packages</Link>
-            </Button>
-          }
-        />
       )}
     </div>
   );

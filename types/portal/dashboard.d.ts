@@ -95,4 +95,13 @@ export declare function getResellableTrips(partnerId: string): Promise<{
     _id: string;
 }[]>;
 export declare function getTravelerBookings(userId: string): Promise<any[]>;
+export declare function getTravelerAllBookings(): Promise<TravelerAllBookings>;
+export type TravelerFlightJourney = { label: string; from: string; to: string; fromCity: string; toCity: string; departure: string; arrival: string; stops: number; airline: string; flightNo: string; pnr: string };
+export type TravelerAllBookings = {
+    packages: any[];
+    flights: { transactionId: number; tui: string; status: "confirmed" | "in_progress" | "failed"; paymentStatus: string; amount: number; currency: string; bookedOn: string; travellers: number; journeys: TravelerFlightJourney[] }[];
+    hotels: { _id: string; trackingNumber: string; confirmationNumber?: string; hotelName: string; destination: string; checkIn: string; checkOut: string; rooms?: number; guests?: number; roomType?: string; mealPlan?: string; amount?: number; price?: number; status: string; paymentStatus?: string; createdAt: string }[];
+    activities: { _id: string; bookingNumber: string; activity?: { title: string; images?: string[]; destination?: string; duration?: string } | null; activityDate: string; timeSlot?: string; totalParticipants: number; totalAmount: number; status: string; paymentStatus: string }[];
+    transports: { bookingNumber: string; status: string; packageTitle?: string; packageSlug?: string; destination?: string; startDate?: string; endDate?: string; vehicle: { name?: string; type?: string; image?: string; capacity?: number; units: string[] } }[];
+};
 export declare function getTravelerWishlist(userId: string): Promise<unknown[]>;

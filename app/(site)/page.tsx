@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { TripCard } from "@/components/trip/trip-card";
 import { VibeCircleCard } from "@/components/trip/vibe-circle-card";
 import { OfferCarousel, type OfferSlide } from "@/components/home/offer-carousel";
+import { ServiceTiles } from "@/components/home/service-tiles";
 import { getHomeDestinations, getOfferCards, getTrips } from "@/lib/data";
 import { destinationImage } from "@/lib/images";
 import { normalizePackageHref, withCountryParam as hrefWithCountry } from "@/lib/utils";
@@ -96,6 +97,7 @@ export default async function HomePage({
 
   return (
     <main className="min-h-screen bg-white">
+      <ServiceTiles country={country} />
       <OfferCarousel offers={offers} />
 
       {/* ---------------- Stats ---------------- */}

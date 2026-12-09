@@ -15,6 +15,18 @@ export function portalFetch(path: string, init: RequestInit = {}) {
   return fetch(`${portalBaseUrl}${path}`, { ...init, headers });
 }
 
+/**
+ * Auth calls (OTP request, registration) go through Voibee's own
+ * `/api/auth/*` proxy: it adds the business slug and the `x-portal-client`
+ * marker the Portal uses for the public-site role policy, and keeps the
+ * request same-origin (the Portal does not allow cross-origin auth calls).
+ */
+export function authFetch(path: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  return fetch(path, { ...init, headers });
+}
+
 export async function portalFlightJson<T>(path: string, init: RequestInit = {}) {
   const response = await portalFetch(path, init);
   const payload = await response.json() as T;

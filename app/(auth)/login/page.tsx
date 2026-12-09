@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { loginSchema, type LoginInput } from "@/lib/validations";
 import { appConfig } from "@/app/app,config";
-import { portalFetch } from "@/lib/portal-api-client";
+import { authFetch, portalFetch } from "@/lib/portal-api-client";
 
 function LoginForm() {
   const router = useRouter();
@@ -62,10 +62,10 @@ function LoginForm() {
     }
     setLoading(true);
     try {
-      const response = await portalFetch("/api/auth/phone/request", {
+      const response = await authFetch("/api/auth/phone/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mobile: fullMobile, purpose: "login" }),
+        body: JSON.stringify({ phone: fullMobile, purpose: "login" }),
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || "Could not send the WhatsApp code");
@@ -85,7 +85,7 @@ function LoginForm() {
       return;
     }
     setLoading(true);
-    const res = await signIn("credentials", { mobile: `${countryCode}${mobile}`, otp, redirect: false });
+    const res = await signIn("credentials", { phone: `${countryCode}${mobile}`, otp, redirect: false });
     if (res?.error) {
       toast.error("That code is invalid or has expired. Request a new code and try again.");
       setLoading(false);

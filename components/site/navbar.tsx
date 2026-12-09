@@ -12,9 +12,7 @@ import {
   UserCircle,
   Headset,
   House,
-  Hotel,
   Luggage,
-  Plane,
   UsersRound,
   ArrowLeft,
   Heart,
@@ -30,16 +28,18 @@ import { NotificationMenu } from "@/components/site/notification-menu";
 import { CurrencySelector } from "@/components/currency/currency-selector";
 import { appConfig } from "@/app/app,config";
 import { HomeScreenSkeleton } from "@/components/site/home-screen-skeleton";
+import { ActivityIcon, BookingsIcon, CirclesIcon, FlightIcon, HolidayIcon, HomeIcon, HotelIcon } from "@/components/site/nav-icons";
 
 const NAV_LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/packages", label: "Holidays" },
-  { href: "/flights", label: "Flights" },
-  { href: "/hotels", label: "Hotels" },
-  { href: "/vibe-circles", label: "Voibee Circles" },
+  { href: "/", label: "Home", Icon: HomeIcon },
+  { href: "/packages", label: "Holidays", Icon: HolidayIcon },
+  { href: "/flights", label: "Flights", Icon: FlightIcon },
+  { href: "/hotels", label: "Hotels", Icon: HotelIcon },
+  { href: "/vibe-circles", label: "Voibee Circles", Icon: CirclesIcon },
   // { href: "/customize-trip", label: "Customize trip" },
-  { href: "/activities", label: "Activities" },
+  { href: "/activities", label: "Activities", Icon: ActivityIcon },
 ];
+const isActiveLink = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
 function dashboardPath(role?: string) {
   if (role === "admin") return "/admin";
@@ -54,12 +54,12 @@ function MobileBottomNavigation({ country }: { country?: string }) {
   const pathname = usePathname();
   const withCountry = (href: string) =>
     country ? `${href}${href.includes("?") ? "&" : "?"}c=${encodeURIComponent(country)}` : href;
+  // Bottom tab bar of the mobile app. My Bookings and Profile sign the user in first.
   const links = [
-    { href: "/", label: "Home", icon: House },
-    { href: "/packages", label: "Holidays", icon: Luggage },
-    { href: "/flights", label: "Flights", icon: Plane },
-    { href: "/hotels", label: "Hotels", icon: Hotel },
-    { href: "/vibe-circles", label: "Voibee Circle", icon: UsersRound },
+    { href: "/", label: "Home", icon: House, match: (path: string) => path === "/" },
+    { href: "/traveler/bookings", label: "My Bookings", icon: Luggage, match: (path: string) => path.startsWith("/traveler/bookings") },
+    { href: "/vibe-circles", label: "Voibee Circles", icon: UsersRound, match: (path: string) => path.startsWith("/vibe-circles") },
+    { href: "/traveler", label: "Profile", icon: UserCircle, match: (path: string) => path === "/traveler" || path.startsWith("/traveler/wishlist") },
   ];
 
   return (
@@ -67,16 +67,16 @@ function MobileBottomNavigation({ country }: { country?: string }) {
       aria-label="Mobile navigation"
       className="fixed inset-x-0 bottom-0 z-[60] border-t border-border/80 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 shadow-[0_-8px_24px_rgba(15,23,42,0.1)] backdrop-blur md:hidden rounded-t-xl"
     >
-      <div className="mx-auto grid max-w-lg grid-cols-5 mb-2">
-        {links.map(({ href, label, icon: Icon }) => {
-          const isActive = href === "/" ? pathname === "/" : pathname.startsWith(href);
+      <div className="mx-auto mb-2 grid max-w-lg grid-cols-4">
+        {links.map(({ href, label, icon: Icon, match }) => {
+          const isActive = match(pathname);
 
           return (
             <Link
               key={label}
-              href={withCountry(href)}
+              href={href.startsWith("/traveler") ? href : withCountry(href)}
               className={cn(
-                "flex min-h-14 flex-col items-center justify-center  rounded-xl px-1 text-center text-[10px] font-semibold transition-colors",
+                "flex min-h-14 flex-col items-center justify-center rounded-xl px-1 text-center text-[11px] font-semibold transition-colors",
                 isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-slate-100 hover:text-foreground",
               )}
               aria-current={isActive ? "page" : undefined}
@@ -210,20 +210,24 @@ export function Navbar({ showMobileNavigation = true }: { showMobileNavigation?:
           </div>
 
           <div className="hidden items-center gap-1 md:flex">
-            {NAV_LINKS.map((l) => (
+            {NAV_LINKS.map(({ href, label, Icon }) => (
               <Link
-                key={`${l.href}-${l.label}`}
-                href={withCountry(l.href)}
-                className="rounded-md px-3 py-2 text-base text-muted-foreground transition-colors hover:text-foreground hover:font-semibold"
+                key={`${href}-${label}`}
+                href={withCountry(href)}
+                aria-current={isActiveLink(pathname, href) ? "page" : undefined}
+                className={cn("flex flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-center text-xs leading-tight transition-colors hover:bg-secondary/60 hover:text-foreground lg:px-3 lg:text-sm", isActiveLink(pathname, href) ? "font-semibold text-primary" : "text-muted-foreground")}
               >
-                {l.label}
+                <Icon className="size-7 shrink-0 lg:size-8" />
+                {label}
               </Link>
             ))}
             {isTraveler ? (
               <Link
                 href="/traveler/bookings"
-                className="rounded-md px-3 py-2 text-base text-muted-foreground transition-colors hover:text-foreground hover:font-semibold"
+                aria-current={pathname.startsWith("/traveler/bookings") ? "page" : undefined}
+                className={cn("flex flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-center text-xs leading-tight transition-colors hover:bg-secondary/60 hover:text-foreground lg:px-3 lg:text-sm", pathname.startsWith("/traveler/bookings") ? "font-semibold text-primary" : "text-muted-foreground")}
               >
+                <BookingsIcon className="size-7 shrink-0 lg:size-8" />
                 My Bookings
               </Link>
             ) : null}
@@ -343,14 +347,15 @@ export function Navbar({ showMobileNavigation = true }: { showMobileNavigation?:
           </Button>
         </div>
         <nav className="mt-5 flex flex-col gap-1" aria-label="Main navigation">
-          {NAV_LINKS.map((l) => (
+          {NAV_LINKS.map(({ href, label, Icon }) => (
             <Link
-              key={`${l.href}-${l.label}`}
-              href={withCountry(l.href)}
+              key={`${href}-${label}`}
+              href={withCountry(href)}
               onClick={() => setOpen(false)}
-              className="rounded-xl px-4 py-3 text-base font-semibold text-foreground transition-colors hover:bg-secondary hover:text-primary"
+              className="flex items-center gap-3 rounded-xl px-4 py-2.5 text-base font-semibold text-foreground transition-colors hover:bg-secondary hover:text-primary"
             >
-              {l.label}
+              <Icon className="size-8 shrink-0" />
+              {label}
             </Link>
           ))}
         </nav>
