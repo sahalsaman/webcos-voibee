@@ -10,7 +10,7 @@ import { JourneyDetails, JourneyTabs, journeyTabs } from "@/components/flight/jo
 import { CheckoutSteps as Steps } from "@/components/flight/checkout-steps";
 import { useStoredCheckout } from "@/components/flight/use-stored-checkout";
 import { portalFlightFetch } from "@/lib/portal-api-client";
-import { checkoutCurrency, checkoutJourneys, checkoutNetAmount, mergeTravelChecklists, money, NATIONALITY_CODES, saveCheckout, VISA_TYPES, type TravelChecklist, type CheckoutTraveller, type FlightCheckout } from "@/lib/flight-checkout";
+import { checkoutCurrency, checkoutJourneys, checkoutNetAmount, mergeTravelChecklists, money, NATIONALITY_CODES, saveCheckout, supplierFeatures, VISA_TYPES, type TravelChecklist, type CheckoutTraveller, type FlightCheckout } from "@/lib/flight-checkout";
 
 type Country = { name: string; phoneCode: string; flag: string };
 type TravellerKind = CheckoutTraveller["kind"];
@@ -33,12 +33,26 @@ const travellersFor = (checkout: FlightCheckout) => checkout.travellers?.length
   ? checkout.travellers.map(({ id, ...person }) => person)
   : [...Array.from({ length: Math.max(checkout.pax.adults, 1) }, () => blank("ADT")), ...Array.from({ length: checkout.pax.children }, () => blank("CHD")), ...Array.from({ length: checkout.pax.infants }, () => blank("INF"))];
 
+// One GetTravelCheckList call per priced TUI (React dev re-runs effects).
+const checklistCalls = new Map<string, Promise<unknown>>();
+function travelChecklist(tui: string) {
+  const existing = checklistCalls.get(tui);
+  if (existing) return existing;
+  const call = portalFlightFetch("/api/storefront/flights/travel-checklist", { method: "POST", body: JSON.stringify({ TUI: tui }) })
+    .then((response) => response.json()).then((payload) => payload?.success ? payload.data : null).catch(() => null);
+  call.then((data) => { if (!data) checklistCalls.delete(tui); });
+  checklistCalls.set(tui, call);
+  return call;
+}
+
 function BookingForm({ checkout }: { checkout: FlightCheckout }) {
   const router = useRouter();
   const ready = true;
   const [activeJourney, setActiveJourney] = useState(0);
   const [countries, setCountries] = useState<Country[]>([]);
-  const [contact, setContact] = useState({ countryCode: "+91", mobile: "", email: "", address: "", city: "", state: "", pin: "", ...checkout.contact });
+  const [contact, setContact] = useState({ countryCode: "+91", mobile: "", email: "", address: "", city: "", state: "", pin: "", gstCompany: "", gstNumber: "", gstMobile: "", gstEmail: "", ...checkout.contact });
+  // WebSettings GSTMandatoryMACFCTYPE: GST details are mandatory for these airline + fare type pairs.
+  const gstMandatory = checkout.legs.some((leg) => supplierFeatures(leg, checkout.international).gstMandatory);
   const [travellers, setTravellers] = useState<Array<Omit<CheckoutTraveller, "id">>>(() => travellersFor(checkout));
   const [error, setError] = useState("");
   const [checklist, setChecklist] = useState<TravelChecklist | null>(null);
@@ -46,7 +60,7 @@ function BookingForm({ checkout }: { checkout: FlightCheckout }) {
   // GetTravelCheckList says which traveller documents the airlines need
   // (passport, nationality, visa, PAN…). Ask for those fields only.
   useEffect(() => {
-    Promise.all(checkout.legs.map((leg) => portalFlightFetch("/api/storefront/flights/travel-checklist", { method: "POST", body: JSON.stringify({ TUI: leg.pricingTui }) }).then((response) => response.json()).then((payload) => payload?.success ? payload.data : null).catch(() => null)))
+    Promise.all(checkout.legs.map((leg) => travelChecklist(leg.pricingTui)))
       .then((responses) => setChecklist(mergeTravelChecklists(responses.filter(Boolean))));
   }, [checkout.legs]);
 
@@ -111,7 +125,13 @@ function BookingForm({ checkout }: { checkout: FlightCheckout }) {
       <section className="rounded-2xl border bg-white p-5 shadow-sm sm:p-6"><h2 className="text-xl font-bold">Contact information</h2><p className="text-sm text-slate-500">Your e-ticket and booking updates are sent here.</p><div className="mt-4 grid gap-4 sm:grid-cols-2"><div><label className="text-sm font-semibold">Mobile number{mark}</label><div className="mt-1 flex h-10 rounded-md border bg-white px-3"><select value={contact.countryCode} onChange={(event) => setContact({ ...contact, countryCode: event.target.value })} className="mr-2 max-w-36 border-r bg-transparent pr-2 text-sm font-semibold outline-none">{codes.map((country) => <option key={`${country.name}-${country.phoneCode}`} value={country.phoneCode}>{country.flag} {country.phoneCode}</option>)}</select><input required inputMode="numeric" minLength={6} value={contact.mobile} onChange={(event) => setContact({ ...contact, mobile: event.target.value.replace(/\D/g, "").slice(0, 15) })} className="min-w-0 flex-1 outline-none" placeholder="Mobile number" /></div></div><div><label className="text-sm font-semibold">Email address{mark}</label><Input required type="email" value={contact.email} onChange={(event) => setContact({ ...contact, email: event.target.value })} className="mt-1" /></div>
         <div className="sm:col-span-2"><label htmlFor="contact-address" className="text-sm font-semibold">Address{mark}</label><Input id="contact-address" required maxLength={120} value={contact.address} onChange={(event) => setContact({ ...contact, address: event.target.value })} className="mt-1" placeholder="House / street / area" /></div>
         <div><label htmlFor="contact-city" className="text-sm font-semibold">City{mark}</label><Input id="contact-city" required maxLength={60} value={contact.city} onChange={(event) => setContact({ ...contact, city: event.target.value })} className="mt-1" /></div>
-        <div className="grid grid-cols-2 gap-3"><div><label htmlFor="contact-state" className="text-sm font-semibold">State{mark}</label><Input id="contact-state" required maxLength={60} value={contact.state} onChange={(event) => setContact({ ...contact, state: event.target.value })} className="mt-1" /></div><div><label htmlFor="contact-pin" className="text-sm font-semibold">PIN code{mark}</label><Input id="contact-pin" required inputMode="numeric" pattern="[0-9]{6}" title="6-digit PIN code" value={contact.pin} onChange={(event) => setContact({ ...contact, pin: event.target.value.replace(/\D/g, "").slice(0, 6) })} className="mt-1" /></div></div></div></section>
+        <div className="grid grid-cols-2 gap-3"><div><label htmlFor="contact-state" className="text-sm font-semibold">State{mark}</label><Input id="contact-state" required maxLength={60} value={contact.state} onChange={(event) => setContact({ ...contact, state: event.target.value })} className="mt-1" /></div><div><label htmlFor="contact-pin" className="text-sm font-semibold">PIN code{mark}</label><Input id="contact-pin" required inputMode="numeric" pattern="[0-9]{6}" title="6-digit PIN code" value={contact.pin} onChange={(event) => setContact({ ...contact, pin: event.target.value.replace(/\D/g, "").slice(0, 6) })} className="mt-1" /></div></div></div>
+        {gstMandatory ? <div className="mt-5 border-t pt-5"><h3 className="font-bold">GST details</h3><p className="text-sm text-slate-500">The airline requires GST details for this fare.</p><div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <div><label htmlFor="gst-company" className="text-sm font-semibold">Company name{mark}</label><Input id="gst-company" required maxLength={100} value={contact.gstCompany} onChange={(event) => setContact({ ...contact, gstCompany: event.target.value })} className="mt-1" /></div>
+          <div><label htmlFor="gst-number" className="text-sm font-semibold">GSTIN{mark}</label><Input id="gst-number" required pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]" title="15-character GSTIN, e.g. 27AAAPL1234C1Z5" value={contact.gstNumber} onChange={(event) => setContact({ ...contact, gstNumber: event.target.value.toUpperCase().slice(0, 15) })} className="mt-1" /></div>
+          <div><label htmlFor="gst-mobile" className="text-sm font-semibold">GST mobile{mark}</label><Input id="gst-mobile" required inputMode="numeric" pattern="[0-9]{10}" title="10-digit mobile number" value={contact.gstMobile} onChange={(event) => setContact({ ...contact, gstMobile: event.target.value.replace(/\D/g, "").slice(0, 10) })} className="mt-1" /></div>
+          <div><label htmlFor="gst-email" className="text-sm font-semibold">GST email{mark}</label><Input id="gst-email" required type="email" value={contact.gstEmail} onChange={(event) => setContact({ ...contact, gstEmail: event.target.value })} className="mt-1" /></div>
+        </div></div> : null}</section>
       {error ? <p className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{error}</p> : null}
       <Button type="submit" className="h-12 w-full rounded-xl" disabled={!checkout}>Continue to seats, meals & baggage <ArrowRight className="size-4" /></Button>
     </form>

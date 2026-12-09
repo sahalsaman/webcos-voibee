@@ -9,7 +9,7 @@ import { JourneyTabs } from "@/components/flight/journey-tabs";
 import { CheckoutSteps } from "@/components/flight/checkout-steps";
 import { useStoredCheckout } from "@/components/flight/use-stored-checkout";
 import { portalFlightFetch } from "@/lib/portal-api-client";
-import { checkoutCurrency, checkoutJourneys, checkoutNetAmount, clock, dayLabel, legNetAmount, money, saveCheckout, type CheckoutTraveller, type Json, type SegmentView } from "@/lib/flight-checkout";
+import { checkoutCurrency, checkoutJourneys, checkoutNetAmount, clock, dayLabel, legNetAmount, money, saveCheckout, ssrTypeAllowed, supplierFeatures, type CheckoutTraveller, type Json, type SegmentView } from "@/lib/flight-checkout";
 import { cn } from "@/lib/utils";
 
 type Category = "seat" | "meal" | "bag" | "other";
@@ -21,7 +21,8 @@ const text = (value: unknown) => (value === null || value === undefined ? "" : S
 const num = (value: unknown) => { const parsed = Number(value); return Number.isFinite(parsed) ? parsed : 0; };
 const list = (value: unknown): Json[] => Array.isArray(value) ? value as Json[] : [];
 const flightKey = (legIndex: number, fuid: string) => `${legIndex}|${fuid}`;
-const categoryOf = (type: string): Category => type === "1" ? "meal" : type === "2" || type === "7" ? "bag" : type === "9" ? "seat" : "other";
+// SSR Type: 1 meals, 2 baggage, 9 seat; 3 sports, 7 priority baggage (BaggageOutFirst), 8 priority check-in, 24 fast forward → "other".
+const categoryOf = (type: string): Category => type === "1" ? "meal" : type === "2" ? "bag" : type === "9" ? "seat" : "other";
 const seatPrice = (seat: Json) => num(seat.Fare) + num(seat.Tax);
 // Only "Open" seats with AvailStatus true can be sold (FleetBlocked, Reserved, Booked, Unknown, Restricted cannot).
 const seatOpen = (seat: Json) => seat.AvailStatus !== false && /^open$/i.test(text(seat.SeatStatus) || "Open");
@@ -58,7 +59,7 @@ export default function FlightAddonsPage() {
   const [ssr, setSsr] = useState<Record<string, SsrOption[]>>({});
   const [seats, setSeats] = useState<Record<string, Json[]>>({});
   const [activeFlight, setActiveFlight] = useState(0);
-  const [category, setCategory] = useState<Category>("seat");
+  const [chosenCategory, setCategory] = useState<Category>("seat");
   const [activePax, setActivePax] = useState(1);
   const [selected, setSelected] = useState<Record<string, Selection>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -79,7 +80,9 @@ export default function FlightAddonsPage() {
   const travellers: CheckoutTraveller[] = useMemo(() => (checkout?.travellers || []).filter((person) => person.kind !== "INF"), [checkout]);
 
   useEffect(() => {
-    if (!checkout) return;
+    // Once the itinerary is held its add-ons are fixed; saving the held
+    // booking must not call SSR / SeatLayout again.
+    if (!checkout || checkout.booking) return;
     let active = true;
     const load = async () => {
       const ssrMap: Record<string, SsrOption[]> = {};
@@ -95,10 +98,13 @@ export default function FlightAddonsPage() {
           try { return await supplier(path, body(leg.smartTui || leg.pricingTui)); }
           catch (first) { if (!leg.smartTui || leg.smartTui === leg.pricingTui) throw first; return supplier(path, body(leg.pricingTui)); }
         };
+        // WebSettings decides which add-on APIs this airline supports: SSR and
+        // SeatLayout are only called when the provider is listed for them.
+        const features = supplierFeatures(leg, checkout.international);
         const [ssrResult, seatResult] = await Promise.allSettled([
           // Benzy sometimes answers the first SSR call after pricing with an
           // empty Journey list; the same request succeeds moments later.
-          (async () => {
+          !features.ssr ? Promise.resolve({} as Json) : (async () => {
             for (let attempt = 0; ; attempt += 1) {
               const data = await withFallback("/api/storefront/flights/ssr", (tui) => ({ PaidSSR: true, Source: "LV", Trips: trips(tui) }));
               const segments = list(data.Trips).flatMap((trip) => list(trip.Journey)).flatMap((journey) => list(journey.Segments));
@@ -106,12 +112,15 @@ export default function FlightAddonsPage() {
               await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
             }
           })(),
-          withFallback("/api/storefront/flights/seat-layout", (tui) => ({ Source: "LV", Trips: trips(tui).map((trip) => ({ TUI: trip.TUI, Index: "", OrderID: trip.OrderID })) })),
+          !features.seats ? Promise.resolve({} as Json) : withFallback("/api/storefront/flights/seat-layout", (tui) => ({ Source: "LV", Trips: trips(tui).map((trip) => ({ TUI: trip.TUI, Index: "", OrderID: trip.OrderID })) })),
         ]);
         if (ssrResult.status === "fulfilled") {
           list(ssrResult.value.Trips).forEach((trip) => list(trip.Journey).forEach((journey) => list(journey.Segments).forEach((segment) => {
             const key = flightKey(legIndex, text(segment.FUID));
-            ssrMap[key] = [...(ssrMap[key] || []), ...list(segment.SSR).map((item) => ({ id: num(item.ID), code: text(item.Code), description: text(item.Description) || text(item.Code), charge: num(item.Charge), type: text(item.Type), image: text(item.MealImage) }))];
+            ssrMap[key] = [...(ssrMap[key] || []), ...list(segment.SSR).map((item) => ({ id: num(item.ID), code: text(item.Code), description: text(item.Description) || text(item.Code), charge: num(item.Charge), type: text(item.Type), image: text(item.MealImage) }))
+              // Each SSR type is sold only for airlines WebSettings enables it for
+              // (ShowMeals, ShowBaggage, ShowSports, ShowBaggageOutFirst, ShowPriorityCheckin, ShowFastForward).
+              .filter((option) => ssrTypeAllowed(option.type, features))];
           })));
         } else problems.push(`Meals & baggage (flight ${legIndex + 1}): ${ssrResult.reason instanceof Error ? ssrResult.reason.message : "unavailable"}`);
         if (seatResult.status === "fulfilled") {
@@ -134,7 +143,7 @@ export default function FlightAddonsPage() {
     void load();
     return () => { active = false; };
   }, [checkout, journeys]);
-  const loading = Boolean(checkout) && loadingState;
+  const loading = Boolean(checkout) && !checkout?.booking && loadingState;
 
   const flight = flights[Math.min(activeFlight, Math.max(flights.length - 1, 0))];
   const currency = checkout ? checkoutCurrency(checkout) : "INR";
@@ -181,17 +190,25 @@ export default function FlightAddonsPage() {
       const departure = journeys.find((journey) => journey.legIndex === legIndex)?.departure || "";
       const ageAt = (dob: string) => { const birth = new Date(`${dob}T12:00:00`); const travel = new Date(`${(departure || new Date().toISOString()).slice(0, 10)}T12:00:00`); let age = travel.getFullYear() - birth.getFullYear(); if (travel < new Date(travel.getFullYear(), birth.getMonth(), birth.getDate())) age -= 1; return Math.max(age, 0); };
       const legExtras = extras.filter((item) => item.legIndex === legIndex);
+      const features = supplierFeatures(leg, checkout.international);
+      // ZeroAmountPurchaseSSR: for listed providers a selected SSR with Charge 0
+      // (free meal, connecting-flight baggage mirrored at 0) must be sent in
+      // CreateItinerary. Other providers only take chargeable SSRs; seats are
+      // always sent.
+      const sentExtras = features.zeroAmountSsr ? legExtras : legExtras.filter((item) => item.category === "seat" || item.charge > 0);
       return {
         TUI: leg.pricingTui,
         ServiceEnquiry: "",
-        ContactInfo: { Title: lead.title, FName: lead.firstName, LName: lead.lastName, Mobile: contact.mobile, DestMob: "", Phone: contact.mobile, Email: contact.email, Language: "", BaggageChangeAccepted: Boolean(options.baggageChange), Address: contact.address || "", CountryCode: "IN", MobileCountryCode: contact.countryCode, DestMobCountryCode: "", State: contact.state || "", City: contact.city || "", PIN: contact.pin || "", GSTCompanyName: "", GSTTIN: "", GstMobile: "", GSTEmail: "", UpdateProfile: false, ConfirmDuplicateBooking: Boolean(options.duplicate), IsGuest: false, SaveGST: false },
+        ContactInfo: { Title: lead.title, FName: lead.firstName, LName: lead.lastName, Mobile: contact.mobile, DestMob: "", Phone: contact.mobile, Email: contact.email, Language: "", BaggageChangeAccepted: Boolean(options.baggageChange), Address: contact.address || "", CountryCode: "IN", MobileCountryCode: contact.countryCode, DestMobCountryCode: "", State: contact.state || "", City: contact.city || "", PIN: contact.pin || "", GSTCompanyName: contact.gstCompany || "", GSTTIN: contact.gstNumber || "", GstMobile: contact.gstMobile || "", GSTEmail: contact.gstEmail || "", UpdateProfile: false, ConfirmDuplicateBooking: Boolean(options.duplicate), IsGuest: false, SaveGST: false },
         DestinationContactInfo: { Address1: "", Address2: "", City: "", Mobile: "", Phone: "", Email: "", CountryCode: "", MobileCountryCode: "", State: "", PIN: "" },
         Travellers: checkout.travellers!.map((person) => ({ ID: person.id, PaxID: "", Operation: "0", Title: person.title, FName: person.firstName, LName: person.lastName, Email: contact.email, PMobileNo: "", Age: ageAt(person.dob), DOB: person.dob, Country: "", Gender: person.gender, PTC: person.kind, Nationality: person.nationality || "IN", PassportNo: person.passportNo || "", PLI: person.passportPlace || "", PDOI: person.passportIssue || "", PDOE: person.passportExpiry || "", VisaType: person.visaType || "", EmigrationCheck: person.emigrationCheck === "true", DocumentType: "", ...(person.panNo ? { PANNo: person.panNo } : {}) })),
         PLP: [],
         // Meals/baggage: SSID = SSR ID; seats: SSID = seat SSID. FUID identifies the flight.
-        SSR: legExtras.map((item) => ({ FUID: Number(item.fuid), PaxID: item.paxId, SSID: item.ssid })),
+        SSR: sentExtras.map((item) => ({ FUID: Number(item.fuid), PaxID: item.paxId, SSID: item.ssid })),
+        // FareMaskingEnabledProviders: masking may only be requested for listed
+        // providers. The storefront always shows the real fare, so it stays off.
         CrossSell: [], CrossSellAmount: 0, EnableFareMasking: false,
-        SSRAmount: legExtras.reduce((sum, item) => sum + item.charge, 0),
+        SSRAmount: sentExtras.reduce((sum, item) => sum + item.charge, 0),
         NetAmount: legNetAmount(leg),
         DeviceID: "", AppVersion: "", AgentTourCode: "", BRulesAccepted: "",
       };
@@ -211,12 +228,15 @@ export default function FlightAddonsPage() {
 
   if (ready && !checkout) return <main className="min-h-screen bg-[#f4f7fb] px-5 py-16 text-center"><h1 className="text-2xl font-extrabold">This fare has expired</h1><p className="mt-2 text-slate-500">Search again and choose your flights.</p><Button asChild className="mt-6"><Link href="/flights">Search flights</Link></Button></main>;
 
-  const categories: Array<{ id: Category; label: string; icon: typeof Armchair; count: number }> = [
+  // Only the add-on types WebSettings enables for this flight's airline.
+  const legFeatures = checkout && flight ? supplierFeatures(checkout.legs[flight.legIndex], checkout.international) : null;
+  const categories: Array<{ id: Category; label: string; icon: typeof Armchair; count: number }> = ([
     { id: "seat", label: "Seats", icon: Armchair, count: flightSeats.length },
     { id: "meal", label: "Meals", icon: UtensilsCrossed, count: byCategory("meal").length },
     { id: "bag", label: "Baggage", icon: BriefcaseBusiness, count: byCategory("bag").length },
     { id: "other", label: "Other", icon: Sparkles, count: byCategory("other").length },
-  ];
+  ] as Array<{ id: Category; label: string; icon: typeof Armchair; count: number }>).filter((item) => !legFeatures || (item.id === "seat" ? legFeatures.seats : item.id === "meal" ? legFeatures.meals : item.id === "bag" ? legFeatures.baggage : legFeatures.sports || legFeatures.baggageOutFirst || legFeatures.priorityCheckin || legFeatures.fastForward));
+  const category: Category = categories.some((item) => item.id === chosenCategory) ? chosenCategory : categories[0]?.id || "other";
 
   return <main className="min-h-screen bg-[#f4f7fb] px-4 py-8 text-slate-900 sm:px-5"><div className="mx-auto max-w-6xl">
     <Link href={`/flights/booking?checkout=${encodeURIComponent(checkoutId || "")}`} className="inline-flex items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft className="size-4" />Back to traveller details</Link>

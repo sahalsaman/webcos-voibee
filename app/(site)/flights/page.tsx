@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Filter, Plane, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { portalFlightFetch } from "@/lib/portal-api-client";
 import { JourneyDetails, JourneyTabs, journeyTabs } from "@/components/flight/journey-tabs";
-import { checkoutCurrency, checkoutJourneys, checkoutNetAmount, money, saveCheckout, storeSession, type CheckoutLeg, type FlightCheckout } from "@/lib/flight-checkout";
+import { checkoutCurrency, checkoutJourneys, checkoutNetAmount, money, pickWebSettings, saveCheckout, storeSession, type CheckoutLeg, type FlightCheckout, type WebSettings } from "@/lib/flight-checkout";
 
-type Airport = { code: string; city: string; name: string };
+type Airport = { code: string; city: string; name: string; country?: string };
 type Flight = Record<string, unknown>;
 type Filters = { search: string; nonStop: boolean; refundable: boolean; airlines: string[]; maxFare: number };
 
@@ -123,7 +123,7 @@ export default function FlightsPage() {
     }
   }, []);
 
-  useEffect(() => { portalFlightFetch("/api/storefront/flights/airports").then((response) => response.json()).then((payload) => { const raw = String(payload?.data?.text || ""); let source: unknown = raw; try { source = JSON.parse(raw); } catch { /* csv source */ } const records = Array.isArray((source as { Airports?: unknown[] })?.Airports) ? (source as { Airports: Flight[] }).Airports : raw.split(/\r?\n/).map((line) => ({ Code: line.match(/\b[A-Z]{3}\b/)?.[0], Name: line })); setAirports(records.map((item) => { const record = item as Flight; const code = String(record.Code || "").toUpperCase(); const city = String(record.CityName || record.City || record.Name || code); const name = String(record.AirportName || record.Name || city); return /^[A-Z]{3}$/.test(code) ? { code, city, name } : null; }).filter((item): item is Airport => Boolean(item))); }).catch(() => undefined); }, []);
+  useEffect(() => { portalFlightFetch("/api/storefront/flights/airports").then((response) => response.json()).then((payload) => { const raw = String(payload?.data?.text || ""); let source: unknown = raw; try { source = JSON.parse(raw); } catch { /* csv source */ } const records = Array.isArray((source as { Airports?: unknown[] })?.Airports) ? (source as { Airports: Flight[] }).Airports : raw.split(/\r?\n/).map((line) => ({ Code: line.match(/\b[A-Z]{3}\b/)?.[0], Name: line })); setAirports(records.map((item) => { const record = item as Flight; const code = String(record.Code || "").toUpperCase(); const city = String(record.CityName || record.City || record.Name || code); const name = String(record.AirportName || record.Name || city); const country = record.Country ? String(record.Country) : undefined; return /^[A-Z]{3}$/.test(code) ? { code, city, name, ...(country ? { country } : {}) } as Airport : null; }).filter((item): item is Airport => Boolean(item))); }).catch(() => undefined); }, []);
   useEffect(() => { if (tripType !== "multi-city" || !multiCityLegs[0]) return; const first = multiCityLegs[0]; setForm((current) => current.origin === first.origin && current.destination === first.destination && current.departureDate === first.departureDate ? current : { origin: first.origin, destination: first.destination, departureDate: first.departureDate }); }, [tripType, multiCityLegs]);
   // A domestic multi-city search is composed from independent one-way supplier
   // searches. GetExpSearch only knows the first supplier TUI, so it cannot
@@ -178,6 +178,27 @@ export default function FlightsPage() {
     setRoundSelection((current) => ({ ...current, [direction]: flight }));
     persistSelection({ [direction]: flightId(flight) });
   }
+  // WebSettings must be called right after ExpressSearch with the search TUI:
+  // it lists the airlines for which SSR (meals, baggage) and SeatLayout are
+  // enabled. One call per search TUI (each multi-city leg has its own).
+  const webSettingsCalls = useRef(new Map<string, Promise<WebSettings | undefined>>());
+  const webSettingsFor = useCallback((tui: string) => {
+    if (!tui) return Promise.resolve(undefined);
+    const existing = webSettingsCalls.current.get(tui);
+    if (existing) return existing;
+    const call = portalFlightFetch("/api/storefront/flights/web-settings", { method: "POST", body: JSON.stringify({ TUI: tui }) })
+      .then((response) => response.json()).then((payload) => payload?.success ? pickWebSettings(payload.data) : undefined).catch(() => undefined);
+    call.then((settings) => { if (!settings) webSettingsCalls.current.delete(tui); });
+    webSettingsCalls.current.set(tui, call);
+    return call;
+  }, []);
+  useEffect(() => {
+    const current = result as Flight | null;
+    if (!current) return;
+    const tuis = current.MultiCity && Array.isArray(current.Trips) ? (current.Trips as Flight[]).map((leg) => String(leg?.TUI || "")) : [String(current.TUI || "")];
+    tuis.filter(Boolean).forEach((tui) => { void webSettingsFor(tui); });
+  }, [result, webSettingsFor]);
+
   async function runSearch(searchForm: typeof form) { setFocus(null); setLoading(true); setError(null); setResult(null); setActiveMultiLeg(0); setMultiSelections({}); setRoundSelection({}); retriedMultiLegs.current.clear(); setFilters({ search: "", nonStop: false, refundable: false, airlines: [], maxFare: 0 }); try { const isRoundTrip = tripType === "round-trip"; const isMultiCity = tripType === "multi-city"; if (isRoundTrip && (!returnDate || returnDate < searchForm.departureDate)) throw new Error("Choose a return date on or after your departure date."); if (isMultiCity && (multiCityLegs.length < 2 || multiCityLegs.some((leg) => !leg.origin || !leg.destination || !leg.departureDate))) throw new Error("Complete the from, to, and departure date for every city."); if (isMultiCity && multiCityLegs.some((leg, index) => index > 0 && leg.departureDate < multiCityLegs[index - 1].departureDate)) throw new Error("Each multi-city departure date must be on or after the previous leg."); const trips = isMultiCity ? multiCityLegs.map((leg) => ({ From: leg.origin, To: leg.destination, ReturnDate: "", OnwardDate: leg.departureDate, TUI: "" })) : [{ From: searchForm.origin, To: searchForm.destination, ReturnDate: isRoundTrip ? returnDate : "", OnwardDate: searchForm.departureDate, TUI: "" }]; const response = await portalFlightFetch("/api/storefront/flights/search", { method: "POST", body: JSON.stringify({ FareType: isMultiCity ? "MC" : isRoundTrip ? "RT" : "ON", ADT: passengers.adults, CHD: passengers.children, INF: passengers.infants, Cabin: passengers.cabin, Source: isRoundTrip || isMultiCity ? "LV" : "CF", Mode: "AS", Trips: trips, Parameters: { Airlines: "", GroupType: "", Refundable: "", IsDirect: false, IsStudentFare: false, IsNearbyAirport: true, IsExtendedSearch: "false" } }) }); const payload = await response.json(); if (!response.ok || !payload.success) throw new Error(payload.message || "Flight search failed"); setResult(payload.data); if (payload.data?.TUI) { storeSession(`voibee-flight:${payload.data.TUI}`, JSON.stringify({ result: payload.data, form: searchForm, tripType, returnDate, multiCityLegs })); const primaryLeg = isMultiCity ? multiCityLegs[0] : searchForm; const legQuery = isMultiCity ? `&tripType=multi-city&legs=${encodeURIComponent(JSON.stringify(multiCityLegs))}` : isRoundTrip ? `&returnDate=${encodeURIComponent(returnDate)}&tripType=round-trip` : ""; window.history.replaceState(null, "", `${window.location.pathname}?tui=${encodeURIComponent(payload.data.TUI)}&from=${encodeURIComponent(primaryLeg.origin)}&to=${encodeURIComponent(primaryLeg.destination)}&date=${encodeURIComponent(primaryLeg.departureDate)}${legQuery}`); } } catch (reason) { setError(reason instanceof Error ? reason.message : "Flight search failed"); } finally { setLoading(false); } }
   function search(event: React.FormEvent) { event.preventDefault(); void runSearch(form); }
   // Prices one selection with SmartPricer → GetSPricer. A round trip is priced
@@ -185,7 +206,8 @@ export default function FlightsPage() {
   // because Benzy books domestic multi-city as separate one-way itineraries.
   async function priceLeg(searchTui: string, selected: Flight[]): Promise<CheckoutLeg> {
     const roundTrip = selected.length > 1;
-    const source = roundTrip ? "LV" : "SF";
+    // Benzy: pricing must always use Source "SF" (store first) — other sources break SSR and GetSPricer.
+    const source = "SF";
     const smart = await portalFlightFetch("/api/storefront/flights/smart-pricer", { method: "POST", body: JSON.stringify({ Trips: selected.map((item, order) => ({ Amount: netFare(item), Index: String(val(item, "Index") || ""), OrderID: order + 1, TUI: searchTui })), Mode: "SS", Options: "A", Source: source, TripType: roundTrip ? "RT" : "ON" }) }).then((response) => response.json());
     if (!smart.success) throw new Error(smart.message || "Unable to price this flight. Please choose another flight.");
     const smartTui = String(smart.data?.TUI || "");
@@ -197,7 +219,8 @@ export default function FlightsPage() {
     const data = live.data as Flight;
     const message = Array.isArray(data?.Msg) ? (data.Msg as unknown[]).join(" ") : "";
     if (!Array.isArray(data?.Trips) || !(data.Trips as unknown[]).length) throw new Error(message || "This fare is no longer available. Please choose another flight.");
-    return { searchTui, smartTui, pricingTui: String(data.TUI || smartTui), source, data, fareChangeMessage: String(data.Code) === "1500" ? message || "The airline changed the fare for this flight." : smartMessage || undefined };
+    const webSettings = await webSettingsFor(searchTui);
+    return { searchTui, smartTui, pricingTui: String(data.TUI || smartTui), source, data, webSettings, fareChangeMessage: String(data.Code) === "1500" ? message || "The airline changed the fare for this flight." : smartMessage || undefined };
   }
   async function viewPrice(groups: Array<{ searchTui: string; flights: Flight[] }>) {
     setFareJourneyTab(0);
@@ -208,7 +231,10 @@ export default function FlightsPage() {
     try {
       if (!groups.length || groups.some((group) => !group.searchTui || !group.flights.length)) throw new Error("Select a flight for every journey first.");
       const legs = await Promise.all(groups.map((group) => priceLeg(group.searchTui, group.flights)));
-      const next: FlightCheckout = { id: legs[0].pricingTui, tripType, pax: { adults: passengers.adults, children: passengers.children, infants: passengers.infants }, legs, createdAt: Date.now() };
+      // International when any airport of the priced flights is outside India.
+      const countries = legs.flatMap((leg) => (Array.isArray(leg.data?.Trips) ? leg.data.Trips as Flight[] : []).flatMap((trip) => Array.isArray(trip?.Journey) ? trip.Journey as Flight[] : []).flatMap((journey) => Array.isArray(journey?.Segments) ? journey.Segments as Flight[] : []).flatMap((segment) => { const info = (segment?.Flight || {}) as Flight; return [String(info.DepartureCode || ""), String(info.ArrivalCode || "")]; })).map((code) => airports.find((airport) => airport.code === code)?.country);
+      const international = countries.length && countries.every(Boolean) ? countries.some((country) => !/^india$/i.test(String(country))) : undefined;
+      const next: FlightCheckout = { id: legs[0].pricingTui, tripType, pax: { adults: passengers.adults, children: passengers.children, infants: passengers.infants }, legs, international, createdAt: Date.now() };
       saveCheckout(next);
       setCheckout(next);
     } catch (reason) {

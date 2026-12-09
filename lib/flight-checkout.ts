@@ -24,7 +24,100 @@ export type CheckoutLeg = {
   data: Json;
   /** Set when GetSPricer answered 1500 (fare changed). */
   fareChangeMessage?: string;
+  /** WebSettings feature lists (called with the search TUI right after ExpressSearch). */
+  webSettings?: WebSettings;
 };
+
+/**
+ * The 19 WebSettings fields that change the booking flow (Benzy WebSettings
+ * documentation). Show<Feature>Dom/Int: airlines for which the feature is
+ * offered on domestic / international journeys.
+ */
+export const WEB_SETTING_KEYS = [
+  "ShowSSRDom", "ShowSSRInt", "ShowBaggageDom", "ShowBaggageInt", "ShowBaggageOutFirstDom", "ShowBaggageOutFirstInt",
+  "ShowMealsDom", "ShowMealsInt", "ShowPriorityCheckinDom", "ShowPriorityCheckinInt", "ShowSeatLayoutDom", "ShowSeatLayoutInt",
+  "ShowSportsDom", "ShowSportsInt", "ShowFastForwardDom", "ShowFastForwardInt",
+  "GSTMandatoryMACFCTYPE", "FareMaskingEnabledProviders", "ZeroAmountPurchaseSSR",
+] as const;
+export type WebSettings = Partial<Record<(typeof WEB_SETTING_KEYS)[number], string>>;
+
+/** Keeps only the booking-flow settings. Benzy repeats some keys; their airline lists are combined. */
+export function pickWebSettings(response: Json | null | undefined): WebSettings | undefined {
+  const settings = Array.isArray(response?.Settings) ? response.Settings as Json[] : null;
+  if (!settings) return undefined;
+  const picked: WebSettings = {};
+  settings.forEach((item) => {
+    const key = text(item?.Key) as (typeof WEB_SETTING_KEYS)[number];
+    if (!(WEB_SETTING_KEYS as readonly string[]).includes(key)) return;
+    picked[key] = [picked[key], text(item.Value)].filter(Boolean).join(",");
+  });
+  return picked;
+}
+
+export type SupplierFeatures = {
+  /** SSR API may be called (any SSR type enabled). */
+  ssr: boolean;
+  /** SSR Type 1 */ meals: boolean;
+  /** SSR Type 2 */ baggage: boolean;
+  /** SSR Type 3 */ sports: boolean;
+  /** SSR Type 7 (priority baggage / BaggageOutFirst) */ baggageOutFirst: boolean;
+  /** SSR Type 8 */ priorityCheckin: boolean;
+  /** SSR Type 24 */ fastForward: boolean;
+  /** SeatLayout API may be called (SSR Type 9). */ seats: boolean;
+  /** Zero-charge SSRs must be sent in CreateItinerary (ZeroAmountPurchaseSSR). */ zeroAmountSsr: boolean;
+  /** GST details are mandatory in CreateItinerary ContactInfo (GSTMandatoryMACFCTYPE = MAC|FCType). */ gstMandatory: boolean;
+  /** The provider allows EnableFareMasking in CreateItinerary. */ fareMasking: boolean;
+};
+const ALL_FEATURES: SupplierFeatures = { ssr: true, meals: true, baggage: true, sports: true, baggageOutFirst: true, priorityCheckin: true, fastForward: true, seats: true, zeroAmountSsr: false, gstMandatory: false, fareMasking: false };
+const codeList = (value: string | undefined) => new Set(String(value || "").split(",").map((code) => code.trim().toUpperCase().replace(/\s*\|\s*/g, "|")).filter(Boolean));
+
+/**
+ * What WebSettings allows for the airline(s) of a priced leg. Lists name
+ * supplier/airline codes (e.g. 6E, C6E); the journey Provider must be listed.
+ * Without WebSettings every add-on is tried and no extra rule applies.
+ */
+export function supplierFeatures(leg: CheckoutLeg | undefined, international?: boolean): SupplierFeatures {
+  const settings = leg?.webSettings;
+  if (!leg || !settings) return ALL_FEATURES;
+  const journeys = (Array.isArray(leg.data?.Trips) ? leg.data.Trips as Json[] : []).flatMap((trip) => Array.isArray(trip?.Journey) ? trip.Journey as Json[] : []);
+  const providers = journeys.map((journey) => text(journey.Provider).toUpperCase()).filter(Boolean);
+  const listed = (list: Set<string>) => providers.length > 0 && providers.every((code) => list.has(code) || list.has(code.slice(-2)));
+  const show = (feature: "SSR" | "Baggage" | "BaggageOutFirst" | "Meals" | "PriorityCheckin" | "SeatLayout" | "Sports" | "FastForward") =>
+    listed(codeList(international === undefined ? `${settings[`Show${feature}Dom`] || ""},${settings[`Show${feature}Int`] || ""}` : settings[`Show${feature}${international ? "Int" : "Dom"}`]));
+  // "AI|Corporate, AI|CoporateFare": marketing airline | fare type (FCType).
+  const gstPairs = codeList(settings.GSTMandatoryMACFCTYPE);
+  const gstMandatory = journeys.some((journey) => {
+    const fareType = text(journey.FCType).toUpperCase();
+    const segments = Array.isArray(journey.Segments) ? journey.Segments as Json[] : [];
+    // Pairs name the marketing airline (AI|CORPORATE) or the provider (S6E|SME FARE).
+    return [text(journey.Provider).toUpperCase(), ...segments.map((segment) => text(segment?.Flight?.MAC).toUpperCase())].some((code) => gstPairs.has(`${code}|${fareType}`));
+  });
+  const features = {
+    meals: show("Meals"), baggage: show("Baggage"), sports: show("Sports"), baggageOutFirst: show("BaggageOutFirst"),
+    priorityCheckin: show("PriorityCheckin"), fastForward: show("FastForward"), seats: show("SeatLayout"),
+  };
+  return {
+    ...features,
+    ssr: show("SSR") || features.meals || features.baggage || features.sports || features.baggageOutFirst || features.priorityCheckin || features.fastForward,
+    zeroAmountSsr: listed(codeList(settings.ZeroAmountPurchaseSSR)),
+    gstMandatory,
+    fareMasking: listed(codeList(settings.FareMaskingEnabledProviders)),
+  };
+}
+
+/** SSR Type (Benzy SSR API): 1 meals, 2 baggage, 3 sports, 7 priority baggage, 8 priority check-in, 9 seat, 24 fast forward. */
+export function ssrTypeAllowed(type: string, features: SupplierFeatures) {
+  switch (type) {
+    case "1": return features.meals;
+    case "2": return features.baggage;
+    case "3": return features.sports;
+    case "7": return features.baggageOutFirst;
+    case "8": return features.priorityCheckin;
+    case "9": return features.seats;
+    case "24": return features.fastForward;
+    default: return features.ssr;
+  }
+}
 
 export type CheckoutTraveller = {
   id: number; kind: "ADT" | "CHD" | "INF"; title: string; firstName: string; lastName: string; dob: string; gender: string;
@@ -55,7 +148,7 @@ export function mergeTravelChecklists(responses: Json[]): TravelChecklist {
   });
   return { required, nameRules };
 }
-export type CheckoutContact = { countryCode: string; mobile: string; email: string; address?: string; city?: string; state?: string; pin?: string };
+export type CheckoutContact = { countryCode: string; mobile: string; email: string; address?: string; city?: string; state?: string; pin?: string; gstCompany?: string; gstNumber?: string; gstMobile?: string; gstEmail?: string };
 
 export type FlightCheckout = {
   id: string;
@@ -65,6 +158,8 @@ export type FlightCheckout = {
   createdAt: number;
   travellers?: CheckoutTraveller[];
   contact?: CheckoutContact;
+  /** True when any airport is outside India (from the airport list); selects the Int WebSettings lists. */
+  international?: boolean;
   /** Held supplier itinerary (after CreateItinerary). Prevents holding twice. */
   booking?: { transactionId: number; tui: string; totalAmount: number };
 };
