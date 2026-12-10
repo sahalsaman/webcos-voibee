@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, Heart, Star, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, Star, Users } from "lucide-react";
+import { JoinedTravellers } from "@/components/trip/joined-travellers";
 import { CurrencyPrice } from "@/components/currency/currency-price";
 import { isCustomDateTripCategory } from "@/lib/constants";
 import { formatDate, tripDuration } from "@/lib/utils";
@@ -44,10 +45,14 @@ export function VibeCircleCard({ trip }: { trip: TripDTO }) {
         </div>
         <h3 className="mt-2 line-clamp-2 text-base font-extrabold leading-6 text-slate-950 transition-colors group-hover:text-primary">{trip.title}</h3>
         <p className="mt-3 flex items-center gap-1.5 text-sm text-slate-600"><CalendarDays className="size-4 text-primary" /> {schedule}</p>
+        {!customDate ? <div className="mt-3"><JoinedTravellers tripId={trip._id} variant="card" /></div> : null}
         <div className="mt-3 flex items-center justify-between gap-3">
           <p className="text-lg font-extrabold text-slate-950"><CurrencyPrice amount={trip.basePrice} /><span className="text-xs font-medium text-slate-500"> /person</span></p>
           {!customDate ? <span className={`flex items-center gap-1 text-xs font-semibold ${soldOut ? "text-rose-600" : "text-emerald-600"}`}><Users className="size-4" />{soldOut ? "Sold out" : `${trip.availableSeats} spots left`}</span> : null}
         </div>
+        <span className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white transition-all group-hover:shadow-lg group-hover:shadow-primary/20">
+          View journey <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+        </span>
       </div>
     </Link>
   );

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { toPortalCookieHeader } from "@/lib/auth-cookies";
 
 /**
  * Next.js 16 Proxy (formerly Middleware). Optimistic auth gate only — it just
@@ -45,6 +46,11 @@ export function proxy(req: NextRequest) {
     const target = new URL(pathname + req.nextUrl.search, base);
     const forwarded = new Headers(req.headers);
     forwarded.set("x-business-slug", slug);
+    // The traveller session is stored as voibee-auth.* on this site (so a
+    // portal login on the same host cannot replace it). Hand it to the portal
+    // under the name it expects, and drop any portal staff cookie.
+    const cookie = toPortalCookieHeader(req.headers.get("cookie"));
+    if (cookie) forwarded.set("cookie", cookie); else forwarded.delete("cookie");
     // Lets Travels Portal apply the public-site role policy to credential
     // requests without affecting direct portal logins.
     if (pathname.startsWith("/api/auth/")) forwarded.set("x-portal-client", "voibee-site");

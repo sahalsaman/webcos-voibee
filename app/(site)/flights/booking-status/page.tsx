@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, CheckCircle2, CircleAlert, Download, Loader2, Plane, Printer, ReceiptText, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AirlineMark } from "@/components/flight/journey-tabs";
+import { AirlineLogo } from "@/components/flight/airline-logo";
 import { portalFlightFetch } from "@/lib/portal-api-client";
 import { clock, dayLabel, money } from "@/lib/flight-checkout";
 
@@ -90,7 +90,7 @@ export default function FlightBookingStatusPage() {
         <div className="mt-4 space-y-5">{ticket.journeys.map((journey, index) => <div key={`${journey.label}-${index}`} className="rounded-2xl border border-slate-200">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-2xl bg-slate-50 px-4 py-3"><p className="flex items-center gap-2 font-bold"><span className="rounded-full bg-primary px-2.5 py-0.5 text-xs text-white">{journey.label}</span>{journey.fromCity || journey.from} <ArrowRight className="size-4" /> {journey.toCity || journey.to}</p><p className="text-sm text-slate-500">{dayLabel(journey.departure)} · {journey.stops ? `${journey.stops} stop` : "Non stop"}</p></div>
           <div className="divide-y">{journey.segments.map((segment, segmentIndex) => <div key={`${segment.flightNo}-${segmentIndex}`} className="grid gap-4 p-4 sm:grid-cols-[170px_minmax(0,1fr)_120px]">
-            <div className="flex gap-3"><AirlineMark code={segment.airlineCode} name={segment.airline} /><div><p className="font-bold leading-tight">{segment.airline}</p><p className="text-xs text-slate-500">{segment.flightNo} · {segment.cabin}</p>{segment.refundable ? <p className="text-xs text-slate-500">{segment.refundable}</p> : null}</div></div>
+            <div className="flex gap-3"><AirlineLogo code={segment.airlineCode} name={segment.airline} className="size-11 rounded-lg print:border-slate-200" /><div><p className="font-bold leading-tight">{segment.airline}</p><p className="text-xs text-slate-500">{segment.flightNo} · {segment.cabin}</p>{segment.refundable ? <p className="text-xs text-slate-500">{segment.refundable}</p> : null}</div></div>
             <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-3 text-sm">
               <div><b className="text-base">{clock(segment.departure)}</b><p className="text-xs font-semibold">{dayLabel(segment.departure)}</p><p className="mt-1 font-bold">{segment.from} · {segment.fromCity}</p><p className="text-xs text-slate-500">{segment.fromAirport}{segment.departureTerminal ? `, ${terminal(segment.departureTerminal)}` : ""}</p></div>
               <p className="pt-1 text-center text-xs text-slate-500">{segment.duration}<span className="my-1 block h-px w-14 bg-primary/30" /></p>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTravelerContact, splitPhone } from "@/lib/use-traveler-contact";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Minus, Plus, ShieldCheck, Users } from "lucide-react";
@@ -51,6 +52,8 @@ function BookingForm({ checkout }: { checkout: FlightCheckout }) {
   const [activeJourney, setActiveJourney] = useState(0);
   const [countries, setCountries] = useState<Country[]>([]);
   const [contact, setContact] = useState({ countryCode: "+91", mobile: "", email: "", address: "", city: "", state: "", pin: "", gstCompany: "", gstNumber: "", gstMobile: "", gstEmail: "", ...checkout.contact });
+  // Signed-in travellers: prefill mobile and email from their account when still empty.
+  useTravelerContact((account) => { const phone = splitPhone(account.phone); setContact((current) => ({ ...current, email: current.email || account.email, ...(current.mobile || !phone.number ? {} : { countryCode: phone.code, mobile: phone.number }) })); });
   // WebSettings GSTMandatoryMACFCTYPE: GST details are mandatory for these airline + fare type pairs.
   const gstMandatory = checkout.legs.some((leg) => supplierFeatures(leg, checkout.international).gstMandatory);
   const [travellers, setTravellers] = useState<Array<Omit<CheckoutTraveller, "id">>>(() => travellersFor(checkout));

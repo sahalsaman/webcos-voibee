@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useTravelerContact, splitPhone } from "@/lib/use-traveler-contact";
 import { CalendarDays, Loader2, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,8 @@ import { CurrencyPrice } from "@/components/currency/currency-price";
 
 export function ActivityBookingCard({ activityId, price }: { activityId: string; price: number }) {
   const [loading, setLoading] = useState(false); const [done, setDone] = useState(""); const [countryCode, setCountryCode] = useState("+91"); const [countries, setCountries] = useState<Array<{ name: string; phoneCode: string; flag: string }>>([]); const [form, setForm] = useState({ name: "", email: "", mobile: "", activityDate: "", timeSlot: "", adults: 1, children: 0, notes: "" });
+  // Signed-in travellers: prefill the contact details from their account when still empty.
+  useTravelerContact((account) => { const phone = splitPhone(account.phone); setForm((current) => ({ ...current, name: current.name || account.name, email: current.email || account.email, mobile: current.mobile || phone.number })); if (phone.number) setCountryCode((current) => (current === "+91" ? phone.code : current)); });
   useEffect(() => { fetch("/api/countries/phone-codes").then((response) => response.ok ? response.json() : null).then((payload) => { if (payload?.success && Array.isArray(payload.data)) setCountries(payload.data); }).catch(() => undefined); }, []);
   const guests = form.adults + form.children; const total = useMemo(() => price * guests, [price, guests]);
   function count(key: "adults" | "children", delta: number) { setForm((current) => ({ ...current, [key]: Math.max(key === "adults" ? 1 : 0, current[key] + delta) })); }

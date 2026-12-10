@@ -153,7 +153,7 @@ export default async function TripDetailPage({ params }: Props) {
             {trip.climate ? <Badge variant="outline"><CloudSun className="size-3.5" /> {trip.climate}</Badge> : null}
             {trip.featured ? <Badge variant="accent">Featured</Badge> : null}
           </div>
-          {trip.category === "Group Trip" ? <div className="mt-5"><JoinedTravellers tripId={trip._id} /></div> : null}
+          {trip.category === "Group Trip" && !customDate ? <div className="mt-5"><JoinedTravellers tripId={trip._id} /></div> : null}
 
         </section>
    {/* Overview */}

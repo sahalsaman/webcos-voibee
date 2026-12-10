@@ -19,6 +19,7 @@ import { PackageActions } from "@/components/trip/package-actions";
 import { SafeStay } from "@/components/trip/safe-stay";
 import { PackageContentsTabs } from "@/components/trip/package-contents-tabs";
 import { TripThemeVisual } from "@/components/trip/trip-theme-visual";
+import { JoinedTravellers } from "@/components/trip/joined-travellers";
 import {
   getTripBySlug,
   getReviewsForTrip,
@@ -143,7 +144,7 @@ export default async function TripDetailPage({ params }: Props) {
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px] py-7 sm:py-9">
           <div className="min-w-0 space-y-10">
         {/* Package summary */}
-        <section id="summary" className="">
+        <section id="summary" className="-mb-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">{trip.category}</Badge>
             <Badge variant="outline">{trip.packageType ?? "Standard"} Category</Badge>
@@ -152,8 +153,10 @@ export default async function TripDetailPage({ params }: Props) {
           </div>
 
           {includedServices.length ? <div className="mt-7"><h2 className="mb-3 text-base font-bold">Highlights</h2><PackageServiceIcons includedServices={includedServices} showcase /></div> : null}
-        </section>
+   {/* Who already joined: fixed departures only, signed-in travellers only */}
+        {!customDate ? <JoinedTravellers tripId={trip._id} variant="panel" /> : null}
    {/* Overview */}
+        </section>
         <section>
           <h2 className="mb-3 text-xl font-semibold">Overview</h2>
           <p className="whitespace-pre-line leading-relaxed text-muted-foreground">

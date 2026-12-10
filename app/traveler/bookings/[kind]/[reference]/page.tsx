@@ -5,6 +5,7 @@ import { ArrowLeft, BedDouble, Calendar, CreditCard, ExternalLink, Mail, MapPin,
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/dashboard/status-badge";
+import { AirlineLogo } from "@/components/flight/airline-logo";
 import { requireRole } from "@/lib/session";
 import { getTravelerBookingDetail } from "@/lib/dashboard";
 import { formatDate, formatINR } from "@/lib/utils";
@@ -50,7 +51,9 @@ export default async function TravelerBookingDetailPage({ params }: { params: Pr
 
       <Card className="overflow-hidden">
         <CardContent className="flex items-center gap-4 p-4 sm:p-5">
-          {booking.image
+          {kind === "flight"
+            ? <AirlineLogo code={booking.journeys[0]?.segments[0]?.airlineCode} name={booking.subtitle} className="size-20 sm:h-28 sm:w-40" />
+            : booking.image
             ? <Image src={booking.image} alt="" width={200} height={150} className="size-20 shrink-0 rounded-xl object-cover sm:h-28 sm:w-40" />
             : <div className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-primary/5 text-primary sm:h-28 sm:w-40"><Icon className="size-8" /></div>}
           <div className="min-w-0 flex-1">
@@ -78,7 +81,7 @@ export default async function TravelerBookingDetailPage({ params }: { params: Pr
               {journey.segments.map((segment, segmentIndex) => (
                 <div key={`${segment.flightNo}-${segmentIndex}`} className="flex items-center gap-3 rounded-xl border p-3">
                   <div className="text-center"><p className="text-lg font-bold">{segment.from}</p><p className="text-xs text-muted-foreground">{clock(segment.departure)}</p><p className="text-[11px] text-muted-foreground">{formatDate(segment.departure)}</p></div>
-                  <div className="flex min-w-0 flex-1 flex-col items-center text-center text-xs text-muted-foreground"><p className="truncate font-medium text-foreground">{segment.airline} {segment.flightNo}</p><div className="my-1 h-px w-full bg-border" /><p>{[segment.duration, segment.cabin].filter(Boolean).join(" · ")}</p>{segment.pnr ? <p className="font-mono text-foreground">PNR {segment.pnr}</p> : null}</div>
+                  <div className="flex min-w-0 flex-1 flex-col items-center text-center text-xs text-muted-foreground"><p className="flex max-w-full items-center gap-1.5 truncate font-medium text-foreground"><AirlineLogo code={segment.airlineCode} name={segment.airline} className="size-6 rounded-md" />{segment.airline} {segment.flightNo}</p><div className="my-1 h-px w-full bg-border" /><p>{[segment.duration, segment.cabin].filter(Boolean).join(" · ")}</p>{segment.pnr ? <p className="font-mono text-foreground">PNR {segment.pnr}</p> : null}</div>
                   <div className="text-center"><p className="text-lg font-bold">{segment.to}</p><p className="text-xs text-muted-foreground">{clock(segment.arrival)}</p><p className="text-[11px] text-muted-foreground">{formatDate(segment.arrival)}</p></div>
                 </div>
               ))}

@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/dashboard/status-badge";
+import { AirlineLogo } from "@/components/flight/airline-logo";
 import { requireRole } from "@/lib/session";
 import { getTravelerAllBookings } from "@/lib/dashboard";
 import { formatINR, formatDate, cn } from "@/lib/utils";
@@ -83,7 +84,7 @@ export default async function MyBookingsPage({ searchParams }: { searchParams: P
     const last = f.journeys[f.journeys.length - 1];
     const route = f.journeys.length > 1 && first && last && last.to === first.from ? `${first.from} ⇄ ${first.to}` : f.journeys.map((j) => `${j.from} → ${j.to}`).join(", ");
     return (
-      <Row key={`f-${f.transactionId}`} href={`/traveler/bookings/flight/${f.transactionId}`} reference={`Ref ${f.transactionId}`} thumb={<Thumb icon={Plane} />} title={route || "Flight"} status={flightStatus(f.status)}
+      <Row key={`f-${f.transactionId}`} href={`/traveler/bookings/flight/${f.transactionId}`} reference={`Ref ${f.transactionId}`} thumb={<AirlineLogo code={first?.airlineCode} name={first?.airline} className="size-20 sm:h-24 sm:w-32" />} title={route || "Flight"} status={flightStatus(f.status)}
         meta={[...f.journeys.map((j, ji) => <Fragment key={`j${ji}`}><Plane className="size-3.5" />{j.label}: {j.airline} {j.flightNo} · {formatDate(j.departure)} {clock(j.departure)}{j.pnr ? ` · PNR ${j.pnr}` : ""}</Fragment>), <Fragment key="m6"><Users className="size-3.5" />{f.travellers} traveller(s)</Fragment>]}
         amount={f.amount} />
     );

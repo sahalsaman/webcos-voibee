@@ -27,6 +27,17 @@ export function authFetch(path: string, init: RequestInit = {}) {
   return fetch(path, { ...init, headers });
 }
 
+/**
+ * Signed-in traveller calls: same-origin, through Voibee's `/api/*` proxy,
+ * which adds the business slug and hands the traveller session cookie to the
+ * Portal. A direct cross-origin call to the Portal would carry no session.
+ */
+export function sessionFetch(path: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  return fetch(path, { ...init, headers, credentials: "same-origin" });
+}
+
 export async function portalFlightJson<T>(path: string, init: RequestInit = {}) {
   const response = await portalFetch(path, init);
   const payload = await response.json() as T;

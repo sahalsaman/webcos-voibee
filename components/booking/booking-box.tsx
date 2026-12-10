@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTravelerContact, splitPhone } from "@/lib/use-traveler-contact";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { portalFetch } from "@/lib/portal-api-client";
@@ -35,7 +36,9 @@ export function BookingBox(props:BookingBoxProps){
   const{data:session}=useSession();const router=useRouter();const{formatCurrency}=useCurrency();const[open,setOpen]=useState(false);const[calculated,setCalculated]=useState(false);const[continuing,setContinuing]=useState(false);const[compliance,setCompliance]=useState({visaHasDocument:false,permitHasDocument:false});const[files,setFiles]=useState<Record<string,File>>({});
   const [countryCode,setCountryCode]=useState("+91");const [phoneCodes,setPhoneCodes]=useState<Array<{name:string;phoneCode:string;flag:string}>>([]);
   const packageDays=tripDuration(props.startDate,props.endDate,props.durationDays).days;const soldOut=!props.customDate&&props.availableSeats<=0;const international=(props.country||"India").trim().toLowerCase()!=="india";const departureCities=props.departureCities?.filter(Boolean)??[];const domesticDeparture=props.pickupLocation?.trim()||"Joining Direct";
-  const[form,setForm]=useState({departureCity:international?departureCities[0]||"":domesticDeparture,travelStartDate:props.customDate?"":props.startDate.slice(0,10),adults:1,childrenWithBed:0,childrenWithoutBed:0,infants:0,name:session?.user?.name??"",email:session?.user?.email??"",mobile:"",accepted:false});
+  const[form,setForm]=useState({departureCity:international?departureCities[0]||"":domesticDeparture,travelStartDate:props.customDate?"":props.startDate.slice(0,10),adults:1,childrenWithBed:0,childrenWithoutBed:0,infants:0,name:session?.user?.name??"",email:/@phone\./i.test(session?.user?.email??"")?"":session?.user?.email??"",mobile:"",accepted:false});
+  // Signed-in travellers: fill any contact field that is still empty from their account.
+  useTravelerContact((contact)=>{const phone=splitPhone(contact.phone);setForm((current)=>({...current,name:current.name||contact.name,email:current.email||contact.email,mobile:current.mobile||(phone.number?`${phone.code}${phone.number}`:"")}));if(phone.number)setCountryCode((current)=>current==="+91"?phone.code:current)});
   useEffect(()=>{if(open)document.body.style.overflow="hidden";return()=>{document.body.style.overflow=""}},[open]);
   useEffect(()=>{portalFetch("/api/countries/phone-codes").then((response)=>response.ok?response.json():null).then((payload)=>{if(payload?.success&&Array.isArray(payload.data))setPhoneCodes(payload.data)}).catch(()=>undefined)},[]);
   const travelers=form.adults+form.childrenWithBed+form.childrenWithoutBed+form.infants;const maximumTravelers=props.customDate?20:Math.min(20,Math.max(1,props.availableSeats));const counterMaximum=(key:"adults"|"childrenWithBed"|"childrenWithoutBed"|"infants")=>Math.max(key==="adults"?1:0,maximumTravelers-(travelers-form[key]));const visaFee=props.visaRequired&&!compliance.visaHasDocument?Number(props.visaFee||0):0;const permitFee=props.permitRequired&&!compliance.permitHasDocument?Number(props.permitFee||0):0;const total=(props.pricePerPerson+visaFee+permitFee)*travelers;

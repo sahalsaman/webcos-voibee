@@ -103,10 +103,10 @@ export type TravelerBookingDetail = {
     contact: { name: string; email: string; phone: string }; partySummary: string;
     travellers: { name: string; type: string; details: { label: string; value: string }[] }[];
     sections: { title: string; items: { label: string; value: string }[] }[];
-    journeys: { label: string; from: string; to: string; fromCity: string; toCity: string; departure: string; arrival: string; stops: number; segments: { airline: string; flightNo: string; from: string; to: string; departure: string; arrival: string; duration: string; cabin: string; pnr: string; departureTerminal: string; arrivalTerminal: string }[] }[];
+    journeys: { label: string; from: string; to: string; fromCity: string; toCity: string; departure: string; arrival: string; stops: number; segments: { airline: string; airlineCode?: string; flightNo: string; from: string; to: string; departure: string; arrival: string; duration: string; cabin: string; pnr: string; departureTerminal: string; arrivalTerminal: string }[] }[];
 };
 export declare function getTravelerBookingDetail(kind: TravelerBookingKind, reference: string): Promise<TravelerBookingDetail>;
-export type TravelerFlightJourney = { label: string; from: string; to: string; fromCity: string; toCity: string; departure: string; arrival: string; stops: number; airline: string; flightNo: string; pnr: string };
+export type TravelerFlightJourney = { label: string; from: string; to: string; fromCity: string; toCity: string; departure: string; arrival: string; stops: number; airline: string; airlineCode?: string; flightNo: string; pnr: string };
 export type TravelerAllBookings = {
     packages: any[];
     flights: { transactionId: number; tui: string; status: "confirmed" | "in_progress" | "failed"; paymentStatus: string; amount: number; currency: string; bookedOn: string; travellers: number; journeys: TravelerFlightJourney[] }[];

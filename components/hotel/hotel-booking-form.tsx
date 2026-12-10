@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useTravelerContact, splitPhone } from "@/lib/use-traveler-contact";
 import { CheckCircle2, Loader2, Minus, Plus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,8 @@ export function HotelBookingForm({ hotel }: { hotel: Hotel }) {
   const [guests, setGuests] = useState(1);
   const [form, setForm] = useState({ name: "", email: "", phone: "", notes: "" });
   const [countryCode, setCountryCode] = useState("+91");
+  // Signed-in travellers: prefill the guest details from their account when still empty.
+  useTravelerContact((account) => { const phone = splitPhone(account.phone); setForm((current) => ({ ...current, name: current.name || account.name, email: current.email || account.email, phone: current.phone || phone.number })); if (phone.number) setCountryCode((current) => (current === "+91" ? phone.code : current)); });
   const [countries, setCountries] = useState<{ phoneCode: string; name: string; flag: string }[]>([]);
   const [paymentMode, setPaymentMode] = useState<"online" | "offline">("offline");
   const [loading, setLoading] = useState(false);
