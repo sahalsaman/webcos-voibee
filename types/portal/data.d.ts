@@ -109,7 +109,10 @@ export declare function getWhiteLabelTrip(partnerSlug: string, tripSlug: string)
     trip: TripDTO;
     partner: PartnerDTO;
     commission: number;
+    /** Package's own season price + commission. */
     sellingPrice: number;
+    /** Full price for one adult (with default hotels and included activities) + commission. */
+    fromPrice?: number;
     active: boolean;
 } | null>;
 /** Partner storefront for /p/<partnerSlug>, listing selected trips. */

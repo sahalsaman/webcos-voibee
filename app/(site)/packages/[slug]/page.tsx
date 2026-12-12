@@ -227,6 +227,9 @@ export default async function TripDetailPage({ params }: Props) {
               slug={trip.slug}
               pricePerPerson={trip.basePrice}
               childPolicy={trip.childPolicy}
+              ownPrice={trip.packagePrice ?? trip.basePrice}
+              seasonalPrices={trip.seasonalPrices}
+              addonActivities={trip.addonActivities}
               availableSeats={trip.availableSeats}
               startDate={trip.startDate}
               endDate={trip.endDate}

@@ -26,6 +26,10 @@ export interface BookingConfirmation {
     /** Flights paid in the same payment; not part of totalAmount. */
     flightAmount?: number;
     packageAmount?: number;
+    rooms?: number;
+    activityCharges?: Array<{ id: string; day: number; name: string; amount: number; included?: boolean }>;
+    stayAmount?: number;
+    stayNights?: Array<{ day: number; name: string; roomName: string; rooms: number; rate: number; amount: number; extras: Array<{ label: string; quantity: number; unitPrice: number; amount: number }> }>;
     priceLines?: Array<{ type: string; label: string; count: number; free: number; unitPrice: number; amount: number }>;
     extrasAmount?: number;
     complianceFee?: number;

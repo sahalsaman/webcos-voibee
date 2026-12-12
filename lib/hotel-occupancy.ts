@@ -1,4 +1,4 @@
-// Copy of roomOccupancy() in travels-portal/lib/hotel-reservation.ts (the portal charges; this only estimates).
+// Pure rule shared with voibee/lib/hotel-occupancy.ts (keep both the same).
 /**
  * Children and extra beds for a hotel stay (per night). Free children (per room)
  * share existing beds and don't count towards capacity; other children pay the

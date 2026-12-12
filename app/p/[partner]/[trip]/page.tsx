@@ -48,7 +48,7 @@ export default async function WhiteLabelTripPage({ params }: Props) {
   // Non-blocking click tracking.
   trackPartnerTripClick(partner, trip);
 
-  const { partner: biz, trip: t, sellingPrice, commission } = wl;
+  const { partner: biz, trip: t, sellingPrice, commission, fromPrice } = wl;
   const customDate = t.holidayPackage ?? isCustomDateTripCategory(t.category);
   const configuredDays = t.durationDays || t.itinerary.length;
   const { label: duration } = tripDuration(t.startDate, t.endDate, configuredDays);
@@ -179,8 +179,12 @@ export default async function WhiteLabelTripPage({ params }: Props) {
               destination={t.destination}
               tripTitle={t.title}
               slug={t.slug}
-              pricePerPerson={price}
+              pricePerPerson={fromPrice ?? price}
               childPolicy={t.childPolicy}
+              ownPrice={t.packagePrice ?? t.basePrice}
+              commission={commission}
+              seasonalPrices={t.seasonalPrices}
+              addonActivities={t.addonActivities}
               availableSeats={t.availableSeats}
               startDate={t.startDate}
               endDate={t.endDate}

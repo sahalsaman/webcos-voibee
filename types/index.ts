@@ -78,6 +78,11 @@ export interface ItineraryHotel {
   isDefault?: boolean;
   extraPrice?: number;
   priceBasis?: string;
+  /** Per-room packages (lib/package-hotels.ts): the agency's room, its nightly rate, and a temporary hotel's occupancy. */
+  room_id?: string | null;
+  roomName?: string;
+  roomRate?: number;
+  capacity?: number;
 }
 
 export interface PackageAddon { _id: string; name: string; image?: string; description?: string; price: number; priceBasis?: string }
@@ -93,9 +98,13 @@ export interface SightseeingPlace {
 }
 
 export interface ActivityItem {
+  /** Inventory activity (populated on public package pages) — priced by its season. */
+  activity_id?: string | ActivityDTO | null;
   name: string;
   description: string;
   image: string;
+  /** Per person, for an activity that is not from the inventory. */
+  price?: number;
 }
 
 export interface TripDTO {
@@ -123,6 +132,11 @@ export interface TripDTO {
   fixedPrice?: boolean;
   /** Free children / infants and their prices (lib/child-pricing.ts). */
   childPolicy?: import("@/lib/child-pricing").ChildPolicy;
+  seasonalPrices?: Array<{ name: string; startDate?: string; endDate?: string; price: number; offerPrice?: number }>;
+  /** Public pages: basePrice = full price for one adult (twin sharing); packagePrice = the package's own season price. */
+  packagePrice?: number;
+  /** Optional activities travellers can add while booking. */
+  addonActivities?: Array<{ activity_id: string | ActivityDTO; day?: number }>;
   durationDays?: number;
   totalSeats: number;
   availableSeats: number;
@@ -185,6 +199,7 @@ export interface ActivityDTO {
   freeChildren?: number;
   freeInfants?: number;
   infantPrice?: number | null;
+  seasonalPrices?: Array<{ name: string; startDate?: string; endDate?: string; price: number; offerPrice?: number; childPrice?: number }>;
   originalPrice: number;
   duration: string;
   highlights: string[];
