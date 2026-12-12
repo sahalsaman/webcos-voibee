@@ -87,7 +87,25 @@ export interface ItineraryHotel {
 
 export interface PackageAddon { _id: string; name: string; image?: string; description?: string; price: number; priceBasis?: string }
 
-export interface ItineraryAsset { _id: string; name: string; image?: string; description?: string; }
+export interface ItineraryAsset {
+  _id: string;
+  name: string;
+  image?: string;
+  description?: string;
+  /** Hotel details (populated on public package pages). */
+  images?: string[];
+  city?: string;
+  state?: string;
+  country?: string;
+  googleMapsUrl?: string;
+  facilities?: string[];
+  propertyHighlights?: string[];
+  rooms?: Array<{ _id: string; name?: string; category?: string; description?: string; bedType?: string; viewType?: string; capacity?: number; amenities?: string[] }>;
+  /** Vehicle details. */
+  vehicleType?: string;
+  passengerCapacity?: number;
+  amenities?: string[];
+}
 
 export type ItineraryMeal = "breakfast" | "lunch" | "dinner";
 

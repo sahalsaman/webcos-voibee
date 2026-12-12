@@ -14,7 +14,7 @@ import { TripCard } from "@/components/trip/trip-card";
 import { BookingBox } from "@/components/booking/booking-box";
 import { PackageEnquiryForm } from "@/components/trip/package-enquiry-form";
 import { PackageServiceIcons, resolveIncludedServices } from "@/components/trip/package-service-icons";
-import { HolidayItinerary } from "@/components/trip/holiday-itinerary";
+import { PackageExperiences, PackageItinerary, PackageSectionNav, PackageStays } from "@/components/trip/package-itinerary";
 import { PackageActions } from "@/components/trip/package-actions";
 import { SafeStay } from "@/components/trip/safe-stay";
 import { PackageContentsTabs } from "@/components/trip/package-contents-tabs";
@@ -156,8 +156,9 @@ export default async function TripDetailPage({ params }: Props) {
           {trip.category === "Group Trip" && !customDate ? <div className="mt-5"><JoinedTravellers tripId={trip._id} /></div> : null}
 
         </section>
+        <PackageSectionNav days={trip.itinerary ?? []} />
    {/* Overview */}
-        <section>
+        <section id="overview" className="scroll-mt-32">
           <h2 className="mb-3 text-xl font-semibold">Overview</h2>
           <p className="whitespace-pre-line leading-relaxed text-muted-foreground">
             {trip.description || "Detailed overview coming soon."}
@@ -174,8 +175,11 @@ export default async function TripDetailPage({ params }: Props) {
         </section>
 
             <section id="itinerary" className="scroll-mt-32">
-              {trip.itinerary?.length ? <HolidayItinerary days={trip.itinerary} /> : null}
+              {trip.itinerary?.length ? <PackageItinerary days={trip.itinerary} startDate={customDate ? undefined : trip.startDate} addonActivities={trip.addonActivities} eyebrow="Your journey" heading="Holiday plan" /> : null}
             </section>
+
+            <PackageStays days={trip.itinerary ?? []} />
+            <PackageExperiences days={trip.itinerary ?? []} />
 
             <PackageContentsTabs inclusions={trip.inclusions} exclusions={trip.exclusions} />
 

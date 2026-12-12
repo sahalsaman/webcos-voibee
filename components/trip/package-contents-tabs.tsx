@@ -9,8 +9,8 @@ export function PackageContentsTabs({ inclusions, exclusions }: { inclusions: st
   const isInclusion = tab === "inclusion";
 
   return (
-    <section className="scroll-mt-32">
-      <div className="sticky top-16 z-20 mb-6 flex items-center border-y border-border bg-white/95 py-2 backdrop-blur">
+    <section id="inclusions" className="scroll-mt-32">
+      <div className="mb-6 flex items-center border-y border-border py-2">
         <nav className="flex items-center gap-1" aria-label="Package inclusions and exclusions" role="tablist">
           <button type="button" role="tab" onClick={() => setTab("inclusion")} aria-selected={isInclusion} className={`border-b-2 px-3 py-3 text-sm sm:px-4 ${isInclusion ? "border-primary font-bold text-primary" : "border-transparent font-semibold text-slate-600 hover:text-primary"}`}>Inclusion</button>
           <button type="button" role="tab" onClick={() => setTab("exclusion")} aria-selected={!isInclusion} className={`border-b-2 px-3 py-3 text-sm sm:px-4 ${!isInclusion ? "border-primary font-bold text-primary" : "border-transparent font-semibold text-slate-600 hover:text-primary"}`}>Exclusion</button>

@@ -26,7 +26,7 @@ export default async function ActivityDetailPage({ params }: Props) {
   const images = activity.images.length ? activity.images : [fallbackImage];
   const description = activity.description || activity.shortDescription;
 
-  return <main className="min-h-screen bg-[#fffcf5] pb-12"><div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+  return <main className="min-h-screen bg-[#ffffff] pb-12"><div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
     <nav className="mb-5 flex min-w-0 items-center gap-1 text-sm text-muted-foreground" aria-label="Breadcrumb"><Link href="/activities" className="shrink-0 transition-colors hover:text-primary">Activities</Link><ChevronRight className="size-4 shrink-0" />{type ? <><Link href={`/activities?type=${type.slug}`} className="shrink-0 transition-colors hover:text-primary">{type.name}</Link><ChevronRight className="size-4 shrink-0" /></> : null}<span className="truncate text-foreground">{activity.title}</span></nav>
     <Link href="/activities" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"><ArrowLeft className="size-4" /> All activities</Link>
 

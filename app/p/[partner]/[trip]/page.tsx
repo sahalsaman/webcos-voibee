@@ -19,6 +19,7 @@ import { getWhiteLabelTrip, trackPartnerTripClick } from "@/lib/data";
 import { isCustomDateTripCategory, tripThemeLabel } from "@/lib/constants";
 import { tripDuration } from "@/lib/utils";
 import { appConfig } from "@/app/app,config";
+import { PackageExperiences, PackageItinerary, PackageStays } from "@/components/trip/package-itinerary";
 
 type Props = { params: Promise<{ partner: string; trip: string }> };
 
@@ -123,27 +124,13 @@ export default async function WhiteLabelTripPage({ params }: Props) {
           
 
             {t.itinerary?.length ? (
-              <section>
-                <h2 className="mb-4 text-xl font-semibold">Itinerary</h2>
-                <ol className="relative space-y-6 border-l-2 border-border pl-6">
-                  {t.itinerary.map((item) => (
-                    <li key={item.day} className="relative">
-                      <span className="absolute -left-[31px] flex size-6 items-center justify-center rounded-full bg-brand-gradient text-xs font-bold text-white">
-                        {item.day}
-                      </span>
-                      <h3 className="font-semibold">
-                        Day {item.day}: {item.title}
-                      </h3>
-                      {item.description ? (
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {item.description}
-                        </p>
-                      ) : null}
-                    </li>
-                  ))}
-                </ol>
+              <section id="itinerary" className="scroll-mt-32">
+                <PackageItinerary days={t.itinerary} startDate={customDate ? undefined : t.startDate} addonActivities={t.addonActivities} />
               </section>
             ) : null}
+
+            <PackageStays days={t.itinerary ?? []} />
+            <PackageExperiences days={t.itinerary ?? []} />
 
             <section className="grid gap-6 sm:grid-cols-2">
               <div>
