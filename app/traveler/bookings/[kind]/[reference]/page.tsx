@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { AirlineLogo } from "@/components/flight/airline-logo";
 import { requireRole } from "@/lib/session";
-import { getTravelerBookingDetail } from "@/lib/dashboard";
+import { getFlightAfterSales, getTravelerBookingDetail } from "@/lib/dashboard";
+import { FlightAfterSales } from "@/components/flight/flight-after-sales";
 import { formatDate, formatINR } from "@/lib/utils";
 import type { TravelerBookingDetail, TravelerBookingKind } from "@/types/portal/dashboard";
 
@@ -39,6 +40,8 @@ export default async function TravelerBookingDetailPage({ params }: { params: Pr
   const reference = decodeURIComponent(rawReference);
   const booking: TravelerBookingDetail | null = await getTravelerBookingDetail(kind, reference).catch(() => null);
   if (!booking) notFound();
+  // Cancel / change date are read live from the airline; the page still renders if that call fails.
+  const afterSales = kind === "flight" ? await getFlightAfterSales(Number(booking.reference)).catch(() => null) : null;
   const meta = KINDS[kind];
   const Icon = meta.icon;
   const status = kind === "flight" ? flightStatus(booking.status) : booking.status;
@@ -123,6 +126,8 @@ export default async function TravelerBookingDetailPage({ params }: { params: Pr
           </CardContent></Card>
         </section>
       ) : null}
+
+      {kind === "flight" ? <FlightAfterSales transactionId={Number(booking.reference)} options={afterSales} /> : null}
 
       {booking.link ? <Button asChild className="w-full sm:w-auto"><Link href={booking.link}>{LINK_LABEL[kind]}<ExternalLink className="size-4" /></Link></Button> : null}
     </div>

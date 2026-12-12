@@ -222,14 +222,20 @@ export default async function TripDetailPage({ params }: Props) {
           <aside>
             <BookingBox
               tripId={trip._id}
+              destination={trip.destination}
+              tripTitle={trip.title}
               slug={trip.slug}
               pricePerPerson={trip.basePrice}
+              childPolicy={trip.childPolicy}
               availableSeats={trip.availableSeats}
               startDate={trip.startDate}
               endDate={trip.endDate}
               pickupLocation={trip.pickupLocation}
+              itinerary={trip.itinerary}
+              addons={trip.addons}
+              pickupMapUrl={trip.pickupMapUrl}
+              pickupAirport={trip.pickupAirport}
               country={trip.country}
-              departureCities={trip.departureCities}
               durationDays={configuredDays}
               customDate={customDate}
               fixedPrice={trip.fixedPrice}

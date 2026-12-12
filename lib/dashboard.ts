@@ -9,5 +9,6 @@ export const getPartnerCommissions = (...args: Parameters<typeof Contract.getPar
 export const getResellableTrips = (...args: Parameters<typeof Contract.getResellableTrips>): ReturnType<typeof Contract.getResellableTrips> => portalCall("getResellableTrips", args);
 export const getTravelerBookings = (...args: Parameters<typeof Contract.getTravelerBookings>): ReturnType<typeof Contract.getTravelerBookings> => portalCall("getTravelerBookings", args);
 export const getTravelerAllBookings = (): ReturnType<typeof Contract.getTravelerAllBookings> => portalCall("getTravelerAllBookings", []);
+export const getFlightAfterSales = (...args: Parameters<typeof Contract.getFlightAfterSales>): ReturnType<typeof Contract.getFlightAfterSales> => portalCall("getFlightAfterSales", args);
 export const getTravelerBookingDetail = (...args: Parameters<typeof Contract.getTravelerBookingDetail>): ReturnType<typeof Contract.getTravelerBookingDetail> => portalCall("getTravelerBookingDetail", args);
 export const getTravelerWishlist = (...args: Parameters<typeof Contract.getTravelerWishlist>): ReturnType<typeof Contract.getTravelerWishlist> => portalCall("getTravelerWishlist", args);

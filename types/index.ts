@@ -75,7 +75,12 @@ export interface ItineraryHotel {
   description?: string;
   image?: string;
   verified?: boolean;
+  isDefault?: boolean;
+  extraPrice?: number;
+  priceBasis?: string;
 }
+
+export interface PackageAddon { _id: string; name: string; image?: string; description?: string; price: number; priceBasis?: string }
 
 export interface ItineraryAsset { _id: string; name: string; image?: string; description?: string; }
 
@@ -116,13 +121,17 @@ export interface TripDTO {
   holidayPackage?: boolean;
   basePrice: number;
   fixedPrice?: boolean;
+  /** Free children / infants and their prices (lib/child-pricing.ts). */
+  childPolicy?: import("@/lib/child-pricing").ChildPolicy;
   durationDays?: number;
   totalSeats: number;
   availableSeats: number;
   startDate: string;
   endDate: string;
   pickupLocation: string;
-  departureCities?: string[];
+  pickupMapUrl?: string;
+  addons?: PackageAddon[];
+  pickupAirport?: string;
   category: TripCategory;
   packageType: PackageType;
   climate?: string;
@@ -173,6 +182,9 @@ export interface ActivityDTO {
   images: string[];
   basePrice: number;
   childPrice?: number;
+  freeChildren?: number;
+  freeInfants?: number;
+  infantPrice?: number | null;
   originalPrice: number;
   duration: string;
   highlights: string[];

@@ -11,7 +11,7 @@ interface Row {
   bookingNumber: string;
   trip?: { title: string };
   traveler?: { name: string };
-  travelerDetails: { mobile: string; email: string };
+  travelerDetails: { name?: string; phone?: string; mobile?: string; email: string };
   seats: number;
   totalAmount: number;
   partnerEarnings: number;
@@ -57,8 +57,8 @@ export default async function PartnerBookingsPage() {
                     </td>
                     <td className="p-4">{b.trip?.title ?? "—"}</td>
                     <td className="p-4">
-                      <p className="font-medium">{b.traveler?.name}</p>
-                      <p className="text-xs text-muted-foreground">{b.travelerDetails?.mobile}</p>
+                      <p className="font-medium">{b.travelerDetails?.name || b.traveler?.name}</p>
+                      <p className="text-xs text-muted-foreground">{b.travelerDetails?.phone || b.travelerDetails?.mobile}</p>
                     </td>
                     <td className="p-4">{b.seats}</td>
                     <td className="p-4">{formatINR(b.totalAmount)}</td>

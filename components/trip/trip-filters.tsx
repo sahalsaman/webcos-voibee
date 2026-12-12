@@ -92,6 +92,7 @@ export function TripFilters({
             value={minPrice}
             onChange={(e) => setMinPrice(e.target.value)}
             onBlur={() => apply({ minPrice })}
+            onKeyDown={(event) => { if (event.key === "Enter") apply({ minPrice }); }}
             placeholder="Min"
           />
           <span className="text-muted-foreground">–</span>
@@ -101,6 +102,7 @@ export function TripFilters({
             value={maxPrice}
             onChange={(e) => setMaxPrice(e.target.value)}
             onBlur={() => apply({ maxPrice })}
+            onKeyDown={(event) => { if (event.key === "Enter") apply({ maxPrice }); }}
             placeholder="Max"
           />
         </div>

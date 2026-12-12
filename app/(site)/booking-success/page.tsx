@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, CheckCircle2, Download, Mail, MapPin, Phone, ReceiptText, Users } from "lucide-react";
+import { CalendarDays, CheckCircle2, Download, Mail, MapPin, Phone, Plane, ReceiptText, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getAuthorizedBookingConfirmation } from "@/lib/booking-confirmation";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatINR } from "@/lib/utils";
 import { CurrencyPrice } from "@/components/currency/currency-price";
 import { appConfig } from "@/app/app,config";
+import { RefreshWhilePending } from "@/components/booking/refresh-while-pending";
 
 export const metadata: Metadata = {
   title: "Booking Confirmed",
@@ -18,6 +19,15 @@ type SearchParams = Promise<{ booking?: string; token?: string }>;
 const supportNumber = appConfig.mobile.replace(/\D/g, "");
 const supportDisplay = supportNumber.startsWith("91") ? `+91 ${supportNumber.slice(2, 7)} ${supportNumber.slice(7)}` : `+${supportNumber}`;
 
+const flightState: Record<string, { label: string; tone: string; note: string }> = {
+  confirmed: { label: "Tickets issued", tone: "bg-emerald-100 text-emerald-800", note: "Your e-tickets are ready under My Bookings → Flights." },
+  processing: { label: "Issuing tickets", tone: "bg-amber-100 text-amber-800", note: "Payment received. The airline is issuing your tickets; this page updates when they are ready." },
+  failed: { label: "Needs attention", tone: "bg-red-100 text-red-800", note: "The airline could not issue the tickets. Our team will contact you to rebook or refund the flights." },
+  cancelled: { label: "Cancelled", tone: "bg-slate-200 text-slate-700", note: "These flights were cancelled." },
+  held: { label: "Held", tone: "bg-slate-100 text-slate-700", note: "Tickets are issued after payment." },
+};
+const flightTime = (value: string) => { const match = /T(\d{2}):(\d{2})/.exec(value || ""); if (!match) return ""; const hour = Number(match[1]); return `${hour % 12 || 12}:${match[2]} ${hour < 12 ? "am" : "pm"}`; };
+
 function Detail({ label, value }: { label: string; value: React.ReactNode }) {
   return <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold">{value}</dd></div>;
 }
@@ -27,6 +37,13 @@ export default async function BookingSuccessPage({ searchParams }: { searchParam
   const booking = await getAuthorizedBookingConfirmation(reference, token);
   if (!booking) notFound();
   const paid = booking.paymentStatus === "paid";
+  const flightAmount = Number(booking.flightAmount || 0);
+  const upgrades = (booking.hotelSelections ?? []).filter((item) => !item.isDefault && item.amount);
+  const addons = booking.addons ?? [];
+  const fees = Number(booking.complianceFee || 0);
+  const packageOnly = booking.packageAmount ?? booking.sellingPrice * booking.seats;
+  const flights = booking.flights;
+  const flightInfo = flights ? flightState[flights.status] ?? flightState.held : null;
 
   const downloadParams = new URLSearchParams();
   if (token) downloadParams.set("token", token);
@@ -69,20 +86,34 @@ export default async function BookingSuccessPage({ searchParams }: { searchParam
                 <p className="text-xs font-bold uppercase tracking-wider text-primary">Traveler details</p>
                 <dl className="mt-4 grid gap-4 sm:grid-cols-2">
                   <Detail label="Name" value={booking.travelerDetails.name} />
-                  <Detail label="Mobile" value={booking.travelerDetails.mobile} />
+                  <Detail label="Mobile" value={booking.travelerDetails.phone || booking.travelerDetails.mobile} />
                   <Detail label="Email" value={booking.travelerDetails.email} />
                   <Detail label="Number of travelers" value={booking.travelerDetails.travellers || booking.seats} />
                 </dl>
               </article>
+
+              <RefreshWhilePending pending={flights?.status === "processing"} />
+              {flights && flightInfo ? <article className="rounded-2xl border border-border p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2"><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary"><Plane className="size-4" />Flights</p><span className={`rounded-full px-3 py-1 text-xs font-bold ${flightInfo.tone}`}>{flightInfo.label}</span></div>
+                <ul className="mt-4 space-y-3">{flights.journeys.map((journey) => <li key={`${journey.label}-${journey.departure}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary/40 p-3 text-sm"><div><p className="font-bold">{journey.label}: {journey.fromCity || journey.from} → {journey.toCity || journey.to}</p><p className="text-muted-foreground">{journey.airline} {journey.flightNos} · {formatDate(journey.departure)}, {flightTime(journey.departure)}</p></div><div className="text-right"><p className="text-xs font-semibold uppercase text-muted-foreground">Airline PNR</p><p className="font-mono font-bold">{journey.pnr || "Pending"}</p></div></li>)}</ul>
+                <p className="mt-3 text-xs text-muted-foreground">{flightInfo.note} Reference {flights.transactionIds.join(", ")}.</p>
+              </article> : null}
             </div>
 
             <aside className="space-y-5">
               <article className="rounded-2xl border border-border bg-secondary/30 p-5">
                 <div className="flex items-center gap-2"><ReceiptText className="size-5 text-primary" /><h2 className="font-bold">Payment summary</h2></div>
                 <dl className="mt-5 space-y-3 text-sm">
+                  {booking.priceLines?.length ? booking.priceLines.map((line) => <div key={line.type} className="flex justify-between gap-3"><dt className="text-muted-foreground">{line.label} × {line.count}{line.free ? ` (${line.free} free)` : ""}</dt><dd className="font-semibold">{line.amount ? <CurrencyPrice amount={line.amount} /> : "Free"}</dd></div>) : <>
                   <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Price per traveler</dt><dd className="font-semibold"><CurrencyPrice amount={booking.sellingPrice} /></dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Travelers</dt><dd className="font-semibold">{booking.seats}</dd></div>
-                  <div className="flex justify-between gap-3 border-t border-border pt-3 text-base"><dt className="font-bold">{paid ? "Amount paid" : "Amount payable"}</dt><dd className="font-extrabold text-primary"><CurrencyPrice amount={booking.totalAmount} /></dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Travelers</dt><dd className="font-semibold">{booking.seats}</dd></div></>}
+                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Package</dt><dd className="font-semibold"><CurrencyPrice amount={packageOnly} /></dd></div>
+                  {upgrades.map((item) => <div key={`hotel-${item.day}`} className="flex justify-between gap-3"><dt className="text-muted-foreground">Day {item.day}: {item.name}</dt><dd className="font-semibold">{item.amount < 0 ? "−" : ""}<CurrencyPrice amount={Math.abs(item.amount)} /></dd></div>)}
+                  {addons.map((item) => <div key={`addon-${item.name}`} className="flex justify-between gap-3"><dt className="text-muted-foreground">{item.name}</dt><dd className="font-semibold"><CurrencyPrice amount={item.amount} /></dd></div>)}
+                  {booking.activityAmount ? <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Activities</dt><dd className="font-semibold"><CurrencyPrice amount={booking.activityAmount} /></dd></div> : null}
+                  {fees ? <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Visa / permit fees</dt><dd className="font-semibold"><CurrencyPrice amount={fees} /></dd></div> : null}
+                  {flightAmount ? <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Flights</dt><dd className="font-semibold"><CurrencyPrice amount={flightAmount} /></dd></div> : null}
+                  <div className="flex justify-between gap-3 border-t border-border pt-3 text-base"><dt className="font-bold">{paid ? "Amount paid" : "Amount payable"}</dt><dd className="text-right font-extrabold text-primary">{formatINR(booking.totalAmount + flightAmount)}<span className="block text-xs font-medium text-muted-foreground">{paid ? "charged in Indian rupees" : "payable in Indian rupees"}</span></dd></div>
                   <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Payment status</dt><dd className={`font-bold ${paid ? "text-emerald-600" : "text-amber-600"}`}>{paid ? "Paid" : "Not paid"}</dd></div>
                 </dl>
               </article>

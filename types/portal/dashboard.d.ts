@@ -105,6 +105,8 @@ export type TravelerBookingDetail = {
     sections: { title: string; items: { label: string; value: string }[] }[];
     journeys: { label: string; from: string; to: string; fromCity: string; toCity: string; departure: string; arrival: string; stops: number; segments: { airline: string; airlineCode?: string; flightNo: string; from: string; to: string; departure: string; arrival: string; duration: string; cabin: string; pnr: string; departureTerminal: string; arrivalTerminal: string }[] }[];
 };
+export type FlightAfterSales = { canCancel: boolean; canReissue: boolean; autoCancel: boolean; autoRefund?: boolean; reason: string; reissue: { paxwise: boolean; journeywise: boolean; cabinwise: boolean }; cancellation: { status?: string; message?: string; refundAmount?: number | null; requestedAt?: string } | null };
+export declare function getFlightAfterSales(transactionId: number): Promise<FlightAfterSales>;
 export declare function getTravelerBookingDetail(kind: TravelerBookingKind, reference: string): Promise<TravelerBookingDetail>;
 export type TravelerFlightJourney = { label: string; from: string; to: string; fromCity: string; toCity: string; departure: string; arrival: string; stops: number; airline: string; airlineCode?: string; flightNo: string; pnr: string };
 export type TravelerAllBookings = {

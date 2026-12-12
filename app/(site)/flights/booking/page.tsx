@@ -11,6 +11,7 @@ import { JourneyDetails, JourneyTabs, journeyTabs } from "@/components/flight/jo
 import { CheckoutSteps as Steps } from "@/components/flight/checkout-steps";
 import { useStoredCheckout } from "@/components/flight/use-stored-checkout";
 import { portalFlightFetch } from "@/lib/portal-api-client";
+import { readBookingDraft } from "@/lib/package-flight";
 import { checkoutCurrency, checkoutJourneys, checkoutNetAmount, mergeTravelChecklists, money, NATIONALITY_CODES, saveCheckout, supplierFeatures, VISA_TYPES, type TravelChecklist, type CheckoutTraveller, type FlightCheckout } from "@/lib/flight-checkout";
 
 type Country = { name: string; phoneCode: string; flag: string };
@@ -54,6 +55,17 @@ function BookingForm({ checkout }: { checkout: FlightCheckout }) {
   const [contact, setContact] = useState({ countryCode: "+91", mobile: "", email: "", address: "", city: "", state: "", pin: "", gstCompany: "", gstNumber: "", gstMobile: "", gstEmail: "", ...checkout.contact });
   // Signed-in travellers: prefill mobile and email from their account when still empty.
   useTravelerContact((account) => { const phone = splitPhone(account.phone); setContact((current) => ({ ...current, email: current.email || account.email, ...(current.mobile || !phone.number ? {} : { countryCode: phone.code, mobile: phone.number }) })); });
+  // Package mode: the package booking already has the lead traveller's contact
+  // (adjusted during render once the checkout is known, not in an effect).
+  const [prefilledPackage, setPrefilledPackage] = useState("");
+  if (checkout?.packageSlug && prefilledPackage !== checkout.packageSlug) {
+    setPrefilledPackage(checkout.packageSlug);
+    const draft = typeof window === "undefined" ? null : readBookingDraft();
+    if (draft?.slug === checkout.packageSlug) {
+      const phone = splitPhone(draft.mobile || "");
+      setContact((current) => ({ ...current, email: current.email || draft.email, ...(current.mobile || !phone.number ? {} : { countryCode: phone.code, mobile: phone.number }) }));
+    }
+  }
   // WebSettings GSTMandatoryMACFCTYPE: GST details are mandatory for these airline + fare type pairs.
   const gstMandatory = checkout.legs.some((leg) => supplierFeatures(leg, checkout.international).gstMandatory);
   const [travellers, setTravellers] = useState<Array<Omit<CheckoutTraveller, "id">>>(() => travellersFor(checkout));

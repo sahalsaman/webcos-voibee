@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { readBookingDraft, writeBookingDraft } from "@/lib/package-flight";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Armchair, ArrowLeft, BriefcaseBusiness, Check, Loader2, Plane, Sparkles, UserRound, UtensilsCrossed } from "lucide-react";
@@ -9,7 +10,7 @@ import { JourneyTabs } from "@/components/flight/journey-tabs";
 import { CheckoutSteps } from "@/components/flight/checkout-steps";
 import { useStoredCheckout } from "@/components/flight/use-stored-checkout";
 import { portalFlightFetch } from "@/lib/portal-api-client";
-import { checkoutCurrency, checkoutJourneys, checkoutNetAmount, clock, dayLabel, legNetAmount, money, saveCheckout, ssrTypeAllowed, supplierFeatures, type CheckoutTraveller, type Json, type SegmentView } from "@/lib/flight-checkout";
+import { checkoutCurrency, checkoutJourneys, checkoutNetAmount, clock, dayLabel, legNetAmount, money, saveCheckout, ssrTypeAllowed, supplierFeatures, type CheckoutTraveller, type FlightCheckout, type Json, type SegmentView } from "@/lib/flight-checkout";
 import { cn } from "@/lib/utils";
 
 type Category = "seat" | "meal" | "bag" | "other";
@@ -77,7 +78,9 @@ export default function FlightAddonsPage() {
     journeyKey: journey.key,
     part: journey.segments.length > 1 ? ` · ${index + 1} of ${journey.segments.length}` : "",
   }))), [journeys]);
-  const travellers: CheckoutTraveller[] = useMemo(() => (checkout?.travellers || []).filter((person) => person.kind !== "INF"), [checkout]);
+  // Infants get no seat or meal; they can buy baggage only where WebSettings EnableInfantBaggage is "true".
+  const infantBaggage = useMemo(() => Boolean(checkout?.legs.some((leg) => supplierFeatures(leg, checkout.international).infantBaggage)), [checkout]);
+  const travellers: CheckoutTraveller[] = useMemo(() => (checkout?.travellers || []).filter((person) => person.kind !== "INF" || infantBaggage), [checkout, infantBaggage]);
 
   useEffect(() => {
     // Once the itinerary is held its add-ons are fixed; saving the held
@@ -182,7 +185,7 @@ export default function FlightAddonsPage() {
 
   async function continueToPayment(options: { baggageChange?: boolean; duplicate?: boolean } = {}) {
     if (!checkout?.travellers?.length || !checkout.contact) { setError({ message: "Traveller details are missing. Go back and complete them." }); return; }
-    if (checkout.booking) { router.push(`/flights/payment?transactionId=${checkout.booking.transactionId}&tui=${encodeURIComponent(checkout.booking.tui)}&checkout=${encodeURIComponent(checkout.id)}`); return; }
+    if (checkout.booking) { goToPayment(checkout, checkout.booking); return; }
     setSubmitting(true); setError(null);
     const contact = checkout.contact;
     const lead = checkout.travellers[0];
@@ -220,22 +223,39 @@ export default function FlightAddonsPage() {
       const booking = { transactionId: Number(payload.data.transactionId), tui: String(payload.data.tui), totalAmount: Number(payload.data.totalAmount || 0) };
       const next = { ...checkout, booking };
       saveCheckout(next);
-      router.push(`/flights/payment?transactionId=${booking.transactionId}&tui=${encodeURIComponent(booking.tui)}&checkout=${encodeURIComponent(checkout.id)}`);
+      goToPayment(next, booking);
     } catch (reason) {
       setError({ message: reason instanceof Error ? reason.message : "Unable to hold your itinerary" });
     } finally { setSubmitting(false); }
+  }
+
+  // Package mode: the held flights go back to the package review, where the
+  // package and flights are paid together. Otherwise the normal flight payment page.
+  function goToPayment(current: FlightCheckout, booking: NonNullable<FlightCheckout["booking"]>) {
+    const draft = current.packageSlug ? readBookingDraft() : null;
+    if (current.packageSlug && draft?.slug === current.packageSlug) {
+      writeBookingDraft({ ...draft, wantsFlight: true, flight: {
+        transactionId: booking.transactionId, tui: booking.tui, amount: booking.totalAmount, checkoutId: current.id,
+        journeys: checkoutJourneys(current).map((journey) => ({ label: journey.label, from: journey.segments[0]?.from || "", to: journey.segments.at(-1)?.to || "", departure: journey.segments[0]?.departure || "", airline: journey.segments[0]?.airline || "", airlineCode: journey.segments[0]?.airlineCode || "", flightNo: journey.segments.map((segment) => segment.flightNo).join(" + ") })),
+      } });
+      router.push(`/booking-review?package=${encodeURIComponent(current.packageSlug)}`);
+      return;
+    }
+    router.push(`/flights/payment?transactionId=${booking.transactionId}&tui=${encodeURIComponent(booking.tui)}&checkout=${encodeURIComponent(current.id)}`);
   }
 
   if (ready && !checkout) return <main className="min-h-screen bg-[#f4f7fb] px-5 py-16 text-center"><h1 className="text-2xl font-extrabold">This fare has expired</h1><p className="mt-2 text-slate-500">Search again and choose your flights.</p><Button asChild className="mt-6"><Link href="/flights">Search flights</Link></Button></main>;
 
   // Only the add-on types WebSettings enables for this flight's airline.
   const legFeatures = checkout && flight ? supplierFeatures(checkout.legs[flight.legIndex], checkout.international) : null;
+  const activeInfant = travellers.find((person) => person.id === activePax)?.kind === "INF";
   const categories: Array<{ id: Category; label: string; icon: typeof Armchair; count: number }> = ([
     { id: "seat", label: "Seats", icon: Armchair, count: flightSeats.length },
     { id: "meal", label: "Meals", icon: UtensilsCrossed, count: byCategory("meal").length },
     { id: "bag", label: "Baggage", icon: BriefcaseBusiness, count: byCategory("bag").length },
     { id: "other", label: "Other", icon: Sparkles, count: byCategory("other").length },
-  ] as Array<{ id: Category; label: string; icon: typeof Armchair; count: number }>).filter((item) => !legFeatures || (item.id === "seat" ? legFeatures.seats : item.id === "meal" ? legFeatures.meals : item.id === "bag" ? legFeatures.baggage : legFeatures.sports || legFeatures.baggageOutFirst || legFeatures.priorityCheckin || legFeatures.fastForward));
+  ] as Array<{ id: Category; label: string; icon: typeof Armchair; count: number }>).filter((item) => !legFeatures || (item.id === "seat" ? legFeatures.seats : item.id === "meal" ? legFeatures.meals : item.id === "bag" ? legFeatures.baggage : legFeatures.sports || legFeatures.baggageOutFirst || legFeatures.priorityCheckin || legFeatures.fastForward))
+    .filter((item) => !activeInfant || (item.id === "bag" && Boolean(legFeatures?.infantBaggage)));
   const category: Category = categories.some((item) => item.id === chosenCategory) ? chosenCategory : categories[0]?.id || "other";
 
   return <main className="min-h-screen bg-[#f4f7fb] px-4 py-8 text-slate-900 sm:px-5"><div className="mx-auto max-w-6xl">
@@ -251,10 +271,11 @@ export default function FlightAddonsPage() {
         <div className="mt-5 flex gap-2 overflow-x-auto border-b pb-3" role="tablist" aria-label="Add-on type">{categories.map((item) => <button key={item.id} type="button" role="tab" aria-selected={category === item.id} onClick={() => setCategory(item.id)} className={cn("flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold", category === item.id ? "border-primary bg-primary/5 text-primary" : "border-slate-200 text-slate-600 hover:bg-slate-50")}><item.icon className="size-4" />{item.label}{!loading ? <span className="rounded-full bg-slate-100 px-1.5 text-[11px] text-slate-500">{item.count}</span> : null}</button>)}</div>
 
         {travellers.length ? <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Traveller">{travellers.map((person) => { const picked = flight ? extras.filter((item) => item.paxId === person.id && flightKey(item.legIndex, item.fuid) === flight.key) : []; return <button key={person.id} type="button" role="tab" aria-selected={activePax === person.id} onClick={() => setActivePax(person.id)} className={cn("flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm", activePax === person.id ? "border-primary bg-primary text-white" : "border-slate-200 bg-white text-slate-700")}><UserRound className="size-3.5" />{person.firstName || `Traveller ${person.id}`}{picked.length ? <span className={cn("text-xs", activePax === person.id ? "text-white/80" : "text-primary")}>{picked.map((item) => item.category === "seat" ? item.label : item.category).join(", ")}</span> : null}</button>; })}</div> : null}
-        {checkout?.travellers?.some((person) => person.kind === "INF") ? <p className="mt-2 text-xs text-slate-500">Infants travel on an adult&apos;s lap and do not get a seat.</p> : null}
+        {checkout?.travellers?.some((person) => person.kind === "INF") ? <p className="mt-2 text-xs text-slate-500">{infantBaggage ? "Infants travel on an adult\u2019s lap: no seat or meal, extra baggage only." : "Infants travel on an adult\u2019s lap and do not get a seat."}</p> : null}
 
         <div className="mt-5">
           {loading ? <div className="grid gap-3 sm:grid-cols-3">{[1, 2, 3].map((item) => <div key={item} className="h-36 animate-pulse rounded-xl bg-slate-100" />)}</div>
+            : activeInfant && !categories.length ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">The airline offers no extra baggage for infants on this flight.</p>
             : category === "seat" ? <SeatMap seats={flightSeats} selectedSsid={selected[selectionKey("seat")]?.ssid} takenBy={seatTakenBy} activePax={activePax} currency={currency} onPick={(seat) => choose("seat", { ssid: num(seat.SSID), charge: seatPrice(seat), label: text(seat.SeatNumber), category: "seat" })} />
             : category === "bag" && byCategory("bag").length && byCategory("bag").every((option) => !option.charge) && flights.findIndex((other) => other.journeyKey === flight?.journeyKey) !== flights.indexOf(flight!) ? <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-600">Extra baggage for this connecting journey is bought on its first flight and applies to this flight too.</p>
             : <OptionGrid options={byCategory(category)} currency={currency} category={category} isSelected={(option) => category === "other" ? Boolean(selected[selectionKey(`other:${option.code}`)]) : selected[selectionKey(category)]?.ssid === option.id} onPick={(option) => choose(category === "other" ? `other:${option.code}` : category, { ssid: option.id, charge: option.charge, label: option.description, category })} />}

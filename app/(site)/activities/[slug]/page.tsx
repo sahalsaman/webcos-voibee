@@ -1,3 +1,4 @@
+import { decodeEntities } from "@/lib/decode-entities";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -17,8 +18,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ActivityDetailPage({ params }: Props) {
-  const activity = await getActivityBySlug((await params).slug);
-  if (!activity) notFound();
+  const found = await getActivityBySlug((await params).slug);
+  if (!found) notFound();
+  // Imported supplier text can contain HTML entities (&rsquo;): show real characters.
+  const activity = { ...found, title: decodeEntities(found.title), description: decodeEntities(found.description || ""), shortDescription: decodeEntities(found.shortDescription || ""), highlights: found.highlights.map(decodeEntities), inclusions: found.inclusions.map(decodeEntities), exclusions: found.exclusions.map(decodeEntities) };
   const type = typeof activity.type === "string" ? null : activity.type;
   const images = activity.images.length ? activity.images : [fallbackImage];
   const description = activity.description || activity.shortDescription;

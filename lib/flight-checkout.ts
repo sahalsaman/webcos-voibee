@@ -38,6 +38,8 @@ export const WEB_SETTING_KEYS = [
   "ShowMealsDom", "ShowMealsInt", "ShowPriorityCheckinDom", "ShowPriorityCheckinInt", "ShowSeatLayoutDom", "ShowSeatLayoutInt",
   "ShowSportsDom", "ShowSportsInt", "ShowFastForwardDom", "ShowFastForwardInt",
   "GSTMandatoryMACFCTYPE", "FareMaskingEnabledProviders", "ZeroAmountPurchaseSSR",
+  // Not in the field table but returned by WebSettings: "true" lets infants buy extra baggage.
+  "EnableInfantBaggage",
 ] as const;
 export type WebSettings = Partial<Record<(typeof WEB_SETTING_KEYS)[number], string>>;
 
@@ -67,8 +69,9 @@ export type SupplierFeatures = {
   /** Zero-charge SSRs must be sent in CreateItinerary (ZeroAmountPurchaseSSR). */ zeroAmountSsr: boolean;
   /** GST details are mandatory in CreateItinerary ContactInfo (GSTMandatoryMACFCTYPE = MAC|FCType). */ gstMandatory: boolean;
   /** The provider allows EnableFareMasking in CreateItinerary. */ fareMasking: boolean;
+  /** EnableInfantBaggage: infants may buy extra baggage (never seats or meals). */ infantBaggage: boolean;
 };
-const ALL_FEATURES: SupplierFeatures = { ssr: true, meals: true, baggage: true, sports: true, baggageOutFirst: true, priorityCheckin: true, fastForward: true, seats: true, zeroAmountSsr: false, gstMandatory: false, fareMasking: false };
+const ALL_FEATURES: SupplierFeatures = { ssr: true, meals: true, baggage: true, sports: true, baggageOutFirst: true, priorityCheckin: true, fastForward: true, seats: true, zeroAmountSsr: false, gstMandatory: false, fareMasking: false, infantBaggage: false };
 const codeList = (value: string | undefined) => new Set(String(value || "").split(",").map((code) => code.trim().toUpperCase().replace(/\s*\|\s*/g, "|")).filter(Boolean));
 
 /**
@@ -102,6 +105,7 @@ export function supplierFeatures(leg: CheckoutLeg | undefined, international?: b
     zeroAmountSsr: listed(codeList(settings.ZeroAmountPurchaseSSR)),
     gstMandatory,
     fareMasking: listed(codeList(settings.FareMaskingEnabledProviders)),
+    infantBaggage: features.baggage && /(^|,)\s*true\s*$/i.test(String(settings.EnableInfantBaggage || "")),
   };
 }
 
@@ -160,6 +164,8 @@ export type FlightCheckout = {
   contact?: CheckoutContact;
   /** True when any airport is outside India (from the airport list); selects the Int WebSettings lists. */
   international?: boolean;
+  /** Set when the flights are bought together with this package (slug): pay on the package review page. */
+  packageSlug?: string;
   /** Held supplier itinerary (after CreateItinerary). Prevents holding twice. */
   booking?: { transactionId: number; tui: string; totalAmount: number };
 };

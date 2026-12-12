@@ -176,17 +176,32 @@ export default async function WhiteLabelTripPage({ params }: Props) {
           <aside>
             <BookingBox
               tripId={t._id}
+              destination={t.destination}
+              tripTitle={t.title}
               slug={t.slug}
               pricePerPerson={price}
+              childPolicy={t.childPolicy}
               availableSeats={t.availableSeats}
               startDate={t.startDate}
               endDate={t.endDate}
               pickupLocation={t.pickupLocation}
+              itinerary={t.itinerary}
+              addons={t.addons}
+              pickupMapUrl={t.pickupMapUrl}
+              pickupAirport={t.pickupAirport}
               country={t.country}
-              departureCities={t.departureCities}
               durationDays={configuredDays}
               partnerSlug={partner}
               customDate={customDate}
+              fixedPrice={t.fixedPrice}
+              visaRequired={t.visaRequired}
+              visaNote={t.visaNote}
+              visaDocuments={t.visaDocuments}
+              visaFee={t.visaFee}
+              permitRequired={t.permitRequired}
+              permitNote={t.permitNote}
+              permitDocuments={t.permitDocuments}
+              permitFee={t.permitFee}
             />
           </aside>
         </div>

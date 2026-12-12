@@ -25,7 +25,7 @@ export default async function ActivityBookingPage({ params }: Props) {
         <div className="relative aspect-[16/9]"><Image src={image} alt={activity.title} fill priority className="object-cover" /></div>
         <div className="p-6 sm:p-8"><p className="text-sm font-bold uppercase tracking-[0.16em] text-primary">Complete your booking</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">{activity.title}</h1><div className="mt-4 flex flex-wrap gap-5 text-sm text-muted-foreground"><span className="flex items-center gap-1.5"><MapPin className="size-4 text-primary" />{activity.destination}, {activity.country}</span>{activity.duration ? <span className="flex items-center gap-1.5"><Clock className="size-4 text-primary" />{activity.duration}</span> : null}</div><div className="mt-6 rounded-2xl bg-primary/5 p-4"><p className="flex items-start gap-2 text-sm leading-6"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" /><span>Your request is sent to the Voibee team. We confirm availability and payment instructions before the booking is finalized.</span></p></div></div>
       </section>
-      <ActivityBookingCard activityId={activity._id} price={activity.basePrice} />
+      <ActivityBookingCard activityId={activity._id} price={activity.basePrice} rules={{ childPrice: activity.childPrice, freeChildren: activity.freeChildren, freeInfants: activity.freeInfants, infantPrice: activity.infantPrice }} />
     </div>
   </div></main>;
 }

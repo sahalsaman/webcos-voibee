@@ -49,7 +49,7 @@ function LoginForm() {
       return;
     }
     toast.success("Welcome back!");
-    router.push("/");
+    router.push(returnPath());
     router.refresh();
   }
 
@@ -92,7 +92,7 @@ function LoginForm() {
       return;
     }
     toast.success("Welcome back!");
-    router.push("/");
+    router.push(returnPath());
     router.refresh();
   }
 
@@ -198,6 +198,12 @@ function LoginForm() {
       </div>
     </div>
   );
+}
+
+/** ?callbackUrl=/packages/x — only same-site paths, so the link cannot send users elsewhere. */
+function returnPath() {
+  const value = new URLSearchParams(window.location.search).get("callbackUrl") || "/";
+  return value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/";
 }
 
 export default function LoginPage() {
