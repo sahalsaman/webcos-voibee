@@ -40,8 +40,11 @@ export function HotelBookingForm({ hotel }: { hotel: Hotel }) {
   const [confirmation, setConfirmation] = useState<{ trackingNumber: string; amount: number; status?: string } | null>(null);
   const room = rooms.find((item) => item._id === roomId);
   const nights = useMemo(() => Math.max(1, Math.ceil((new Date(`${checkOut}T00:00:00`).getTime() - new Date(`${checkIn}T00:00:00`).getTime()) / 86_400_000)), [checkIn, checkOut]);
-  const rates = room?.seasonalPrices?.[0] ?? {};
-  const occupancy = roomOccupancy({ rooms: roomCount, capacity: room?.capacity ?? 1, freeChildren: room?.freeChildren, childPrice: rates.childPrice, extraBedPrice: rates.extraBedPrice, adults, children });
+  // Today's season (the portal marks it as activeSeason), else the Default season.
+  const rates = (room?.seasonalPrices as Array<{ name?: string; childPrice?: number; extraBedPrice?: number }> | undefined)?.find((season) => season.name === (room as { activeSeason?: string }).activeSeason) ?? room?.seasonalPrices?.[0] ?? {};
+  const includedGuests = Math.min(room?.capacity ?? 1, Math.max(1, Number((room as { sleeps?: number | null } | undefined)?.sleeps) || (room?.capacity ?? 1)));
+  const extraAdultRate = Number((rates as { extraAdultPrice?: number }).extraAdultPrice) || 0;
+  const occupancy = roomOccupancy({ rooms: roomCount, capacity: room?.capacity ?? 1, included: includedGuests, extraAdultPrice: extraAdultRate, freeChildren: room?.freeChildren, childPrice: rates.childPrice, extraBedPrice: rates.extraBedPrice, adults, children });
   const extraLines = occupancy.lines.map((line) => ({ ...line, amount: line.unitPrice * line.quantity * nights }));
   const subtotal = (room?.price ?? 0) * roomCount * nights + extraLines.reduce((sum, line) => sum + line.amount, 0);
   const guests = adults + children;
@@ -81,7 +84,7 @@ export function HotelBookingForm({ hotel }: { hotel: Hotel }) {
 
   return <form onSubmit={submit} className="space-y-5 rounded-3xl border border-primary/15 bg-white p-5 shadow-lg shadow-primary/5 sm:p-6">
     <div><p className="text-xs font-bold uppercase tracking-wider text-primary">Book your stay</p><h2 className="mt-1 text-xl font-extrabold text-slate-950">Choose room and dates</h2></div>
-    <div><Label className="mb-1.5 block">Room category <span className="text-destructive">*</span></Label><Select value={roomId} onChange={(event) => { setRoomId(event.target.value); setAdults(1); setChildren(0); setRoomCount(1); }}>{rooms.map((item) => <option key={item._id} value={item._id}>{item.category} · {money(item.price)} / night</option>)}</Select>{room ? <p className="mt-2 text-xs text-muted-foreground">Up to {room.capacity} guests per room · {room.numberOfRooms} room{room.numberOfRooms === 1 ? "" : "s"} available</p> : null}</div>
+    <div><Label className="mb-1.5 block">Room category <span className="text-destructive">*</span></Label><Select value={roomId} onChange={(event) => { setRoomId(event.target.value); setAdults(1); setChildren(0); setRoomCount(1); }}>{rooms.map((item) => <option key={item._id} value={item._id}>{item.category} · {money(item.price)} / night</option>)}</Select>{room ? <p className="mt-2 text-xs text-muted-foreground">{includedGuests < (room.capacity ?? 1) ? `Rate covers ${includedGuests} · up to ${room.capacity} guests per room${extraAdultRate ? ` (+${money(extraAdultRate)} per extra adult / night)` : ""}` : `Up to ${room.capacity} guests per room`} · {room.numberOfRooms} room{room.numberOfRooms === 1 ? "" : "s"} available</p> : null}</div>
     <div className="grid grid-cols-2 gap-3"><div><Label className="mb-1.5 block">Check-in</Label><Input required min={today} type="date" value={checkIn} onChange={(event) => { setCheckIn(event.target.value); if (checkOut <= event.target.value) setCheckOut(event.target.value); }} /></div><div><Label className="mb-1.5 block">Check-out</Label><Input required min={checkIn} type="date" value={checkOut} onChange={(event) => setCheckOut(event.target.value)} /></div></div>
     <div className="grid grid-cols-2 gap-3"><Stepper label="Rooms" value={roomCount} min={1} max={room?.numberOfRooms ?? 1} onChange={setRoomCount} /><Stepper label="Adults" value={adults} min={1} max={maxPerRoom * roomCount - children} onChange={setAdults} /></div>
     <div className="grid grid-cols-2 gap-3"><Stepper label="Children (2–11)" value={children} min={0} max={Math.max(0, maxPerRoom * roomCount - adults)} onChange={setChildren} /><Stepper label="Infants (under 2)" value={infants} min={0} max={2 * roomCount} onChange={setInfants} /></div>

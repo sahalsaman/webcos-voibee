@@ -13,7 +13,7 @@ export function VibeCircleCard({ trip }: { trip: TripDTO }) {
   const image = trip.images?.[0] || FALLBACK_IMAGE;
   const customDate = trip.holidayPackage ?? isCustomDateTripCategory(trip.category);
   const soldOut = !customDate && trip.availableSeats <= 0;
-  const { label: duration } = tripDuration(trip.startDate, trip.endDate, trip.durationDays || trip.itinerary?.length);
+  const { label: duration } = tripDuration(trip.startDate, trip.endDate, trip.durationDays || trip.itinerary?.length, trip.durationNights);
   const schedule = customDate ? duration : `${formatDate(trip.startDate)} · ${duration}`;
 
   return (

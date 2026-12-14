@@ -47,13 +47,13 @@ export function formatDate(date: Date | string | number) {
 }
 
 /** Inclusive day count between two dates. */
-export function tripDuration(start: Date | string, end: Date | string, configuredDays?: number) {
+export function tripDuration(start: Date | string, end: Date | string, configuredDays?: number, configuredNights?: number | null) {
   const s = new Date(start).getTime();
   const e = new Date(end).getTime();
   const dateDays = Math.max(1, Math.round((e - s) / 86_400_000) + 1);
   const days = configuredDays && configuredDays > 0 ? Math.round(configuredDays) : dateDays;
-  const nights = Math.max(0, days - 1);
-  return { days, nights, label: `${days} Days / ${nights} Nights` };
+  const nights = configuredNights !== undefined && configuredNights !== null && configuredNights >= 0 ? Math.min(days, Math.round(configuredNights)) : Math.max(0, days - 1);
+  return { days, nights, label: `${days} Day${days === 1 ? "" : "s"} / ${nights} Night${nights === 1 ? "" : "s"}` };
 }
 
 /** URL-safe slug from arbitrary text. */

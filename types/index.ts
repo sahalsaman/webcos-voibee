@@ -83,6 +83,8 @@ export interface ItineraryHotel {
   roomName?: string;
   roomRate?: number;
   capacity?: number;
+  maxAdults?: number;
+  extraAdultPrice?: number;
 }
 
 export interface PackageAddon { _id: string; name: string; image?: string; description?: string; price: number; priceBasis?: string }
@@ -156,6 +158,7 @@ export interface TripDTO {
   /** Optional activities travellers can add while booking. */
   addonActivities?: Array<{ activity_id: string | ActivityDTO; day?: number }>;
   durationDays?: number;
+  durationNights?: number;
   totalSeats: number;
   availableSeats: number;
   startDate: string;

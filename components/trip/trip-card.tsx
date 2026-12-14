@@ -27,7 +27,7 @@ export function TripCard({ trip, href, priceOverride, priceLabel, view = "grid",
   const link = href ?? `/packages/${trip.slug}`;
   const img = trip.images?.[0] || FALLBACK_IMG;
   const customDate = trip.holidayPackage ?? isCustomDateTripCategory(trip.category);
-  const { label: duration } = tripDuration(trip.startDate, trip.endDate, trip.durationDays || trip.itinerary?.length);
+  const { label: duration } = tripDuration(trip.startDate, trip.endDate, trip.durationDays || trip.itinerary?.length, trip.durationNights);
   const price = priceOverride ?? trip.basePrice;
   const soldOut = customDate ? false : trip.availableSeats <= 0;
 

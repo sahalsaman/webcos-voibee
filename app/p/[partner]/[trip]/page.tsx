@@ -52,7 +52,7 @@ export default async function WhiteLabelTripPage({ params }: Props) {
   const { partner: biz, trip: t, sellingPrice, commission, fromPrice } = wl;
   const customDate = t.holidayPackage ?? isCustomDateTripCategory(t.category);
   const configuredDays = t.durationDays || t.itinerary.length;
-  const { label: duration } = tripDuration(t.startDate, t.endDate, configuredDays);
+  const { label: duration } = tripDuration(t.startDate, t.endDate, configuredDays, t.durationNights);
   const scheduleLabel = customDate ? "Custom date" : duration;
   const price = sellingPrice || t.basePrice + commission;
 

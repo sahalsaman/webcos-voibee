@@ -71,6 +71,12 @@ function activityView(item: ActivityItem | ActivityDTO) {
   };
 }
 
+/** A day the agency left empty (no details, title missing or just "Day n") is not shown. */
+export function dayHasContent(day: ItineraryItem) {
+  const title = (day.title || "").trim();
+  return Boolean((title && !/^day\s*\d+$/i.test(title)) || day.description?.trim() || day.specials?.length || day.iconHighlights?.length || day.highlights?.length || day.hotels?.length || day.transports?.length || day.meals?.length || day.sightseeing?.length || day.activity?.length);
+}
+
 function dayDate(startDate: string | undefined, index: number) {
   if (!startDate) return "";
   const date = new Date(startDate);
@@ -146,19 +152,21 @@ function HighlightImages({ images }: { images: string[] }) {
 export function PackageItinerary({ days, startDate, addonActivities = [], eyebrow = "Day by day", heading = "Itinerary" }: {
   days: ItineraryItem[]; startDate?: string; addonActivities?: AddonActivity[]; eyebrow?: string; heading?: string;
 }) {
-  const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
-  const allOpen = open.size === days.length;
+  const shown = days.map((day, index) => ({ day, index })).filter(({ day }) => dayHasContent(day));
+  const [open, setOpen] = useState<Set<number>>(() => new Set(shown.length ? [shown[0].index] : []));
+  const allOpen = shown.every(({ index }) => open.has(index));
+  if (!shown.length) return null;
   const toggle = (index: number) => setOpen((current) => { const next = new Set(current); if (next.has(index)) next.delete(index); else next.add(index); return next; });
 
   return <section>
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-sm font-semibold text-primary">{eyebrow}</p><h2 className="mt-1 text-2xl font-bold">{heading}</h2></div>
-      <button type="button" onClick={() => setOpen(allOpen ? new Set() : new Set(days.map((_, index) => index)))} className="rounded-full border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-secondary">
+      <button type="button" onClick={() => setOpen(allOpen ? new Set() : new Set(shown.map(({ index }) => index)))} className="rounded-full border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-secondary">
         {allOpen ? "Collapse all days" : "Expand all days"}
       </button>
     </div>
     <ol className="space-y-4">
-      {days.map((day, index) => <ItineraryDay key={`${day.day}-${index}`} day={day} index={index} date={dayDate(startDate, index)} isLast={index === days.length - 1}
+      {shown.map(({ day, index }) => <ItineraryDay key={`${day.day}-${index}`} day={day} index={index} date={dayDate(startDate, index)} isLast={index === days.length - 1}
         addons={addonActivities.filter((item) => Number(item.day) === index + 1 && activityOf(item.activity_id)).map((item) => activityOf(item.activity_id) as ActivityDTO)}
         open={open.has(index)} onToggle={() => toggle(index)} />)}
     </ol>
@@ -297,7 +305,7 @@ export function PackageExperiences({ days }: { days: ItineraryItem[] }) {
 export function PackageSectionNav({ days, hasInclusions = true }: { days: ItineraryItem[]; hasInclusions?: boolean }) {
   const links = [
     { href: "#overview", label: "Overview", show: true },
-    { href: "#itinerary", label: "Itinerary", show: days.length > 0 },
+    { href: "#itinerary", label: "Itinerary", show: days.some(dayHasContent) },
     { href: "#hotels", label: "Hotels", show: days.some((day) => day.hotels?.length) },
     { href: "#experiences", label: "Activities & sightseeing", show: days.some((day) => day.sightseeing?.length || day.activity?.length) },
     { href: "#inclusions", label: "Inclusions", show: hasInclusions },

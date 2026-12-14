@@ -162,7 +162,8 @@ export default function FlightsPage() {
       // Fly into the package pickup airport (set by the agency), else the best match for the destination.
       destination: current.destination || draft.pickupAirport || airportForPlace(list, draft.destination)?.code || airportForPlace(list, draft.country)?.code || "",
       // From: the city the traveller chose in the booking form.
-      origin: current.origin || draft.fromAirport || "",
+      // The package "From" is free text now; only a 3-letter airport code can prefill the search.
+      origin: current.origin || (/^[A-Z]{3}$/.test(draft.fromAirport ?? "") ? draft.fromAirport! : ""),
     }));
   };
   useEffect(() => { portalFlightFetch("/api/storefront/flights/airports").then((response) => response.json()).then((payload) => { const raw = String(payload?.data?.text || ""); let source: unknown = raw; try { source = JSON.parse(raw); } catch { /* csv source */ } const records = Array.isArray((source as { Airports?: unknown[] })?.Airports) ? (source as { Airports: Flight[] }).Airports : raw.split(/\r?\n/).map((line) => ({ Code: line.match(/\b[A-Z]{3}\b/)?.[0], Name: line })); receiveAirports(records.map((item) => { const record = item as Flight; const code = String(record.Code || "").toUpperCase(); const city = String(record.CityName || record.City || record.Name || code); const name = String(record.AirportName || record.Name || city); const country = record.Country ? String(record.Country) : undefined; return /^[A-Z]{3}$/.test(code) ? { code, city, name, ...(country ? { country } : {}) } as Airport : null; }).filter((item): item is Airport => Boolean(item))); }).catch(() => undefined); }, []);

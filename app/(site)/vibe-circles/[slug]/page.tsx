@@ -62,7 +62,7 @@ export default async function TripDetailPage({ params }: Props) {
 
   const customDate = trip.holidayPackage ?? isCustomDateTripCategory(trip.category);
   const configuredDays = trip.durationDays || trip.itinerary.length;
-  const { label: duration } = tripDuration(trip.startDate, trip.endDate, configuredDays);
+  const { label: duration } = tripDuration(trip.startDate, trip.endDate, configuredDays, trip.durationNights);
   const scheduleLabel = duration;
   const includedServices = resolveIncludedServices(trip.includedServices, trip.inclusions);
 
