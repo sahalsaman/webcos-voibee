@@ -23,10 +23,12 @@ export default async function HotelDetailPage({ params }: { params: Promise<{ sl
 }
 
 /** "Sleeps" = people in the room rate; adults above it, up to the maximum, pay the season's extra adult rate. */
-function roomSleeps(room: { capacity?: number; sleeps?: number | null; activeSeason?: string; seasonalPrices?: Array<{ name?: string; extraAdultPrice?: number }> }) {
+function roomSleeps(room: { capacity?: number; sleeps?: number | null; maxChildren?: number | null; freeChildren?: number; activeSeason?: string; seasonalPrices?: Array<{ name?: string; extraAdultPrice?: number }> }) {
   const max = Math.max(1, Number(room.capacity) || 1);
   const included = Math.min(max, Math.max(1, Number(room.sleeps) || max));
+  const maxChildren = room.maxChildren ?? max;
   const season = room.seasonalPrices?.find((item) => item.name === room.activeSeason) ?? room.seasonalPrices?.[0];
   const extraAdult = included < max ? Number(season?.extraAdultPrice) || 0 : 0;
-  return { max, included, extraAdult, label: included < max ? `Sleeps ${included} · up to ${max}` : `Sleeps up to ${max}` };
+  const adults = included < max ? `Sleeps ${included} · up to ${max} adults` : `Up to ${max} adult${max === 1 ? "" : "s"}`;
+  return { max, included, extraAdult, label: `${adults}${maxChildren ? ` + ${maxChildren} child${maxChildren === 1 ? "" : "ren"}` : ""}` };
 }
