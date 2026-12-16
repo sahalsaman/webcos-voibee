@@ -148,10 +148,10 @@ export function StayChoices({ startDate, itinerary, hotelPicks, roomPicks, rooms
             {choices.length > 1 ? (
               <label className="block text-xs font-medium text-muted-foreground">Room category
                 <select value={night?.roomId ?? roomPicks[day.day] ?? choices[0].id} onChange={(event) => onRoom(day.day, event.target.value)} className="mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm text-foreground">
-                  {choices.map((choice, index) => <option key={choice.id} value={choice.id}>{choice.name} · {formatCurrency(choice.rate)} / room / night (sleeps {choice.included}{choice.capacity > choice.included ? `, up to ${choice.capacity}` : ""}){index === 0 ? " · included" : ""}</option>)}
+                  {choices.map((choice, index) => <option key={choice.id} value={choice.id}>{choice.name} · {formatCurrency(choice.rate)} / room / night (max {choice.capacity} per room{choice.capacity > choice.included ? `, rate covers ${choice.included}` : ""}){index === 0 ? " · included" : ""}</option>)}
                 </select>
               </label>
-            ) : <p className="text-xs text-muted-foreground">{choices[0]?.name} · {formatCurrency(choices[0]?.rate ?? 0)} / room / night · sleeps {choices[0]?.included}{choices[0] && choices[0].capacity > choices[0].included ? ` · up to ${choices[0].capacity}${choices[0].extraAdultRate ? ` (+${formatCurrency(choices[0].extraAdultRate)} per extra adult / night)` : ""}` : ""}</p>}
+            ) : <p className="text-xs text-muted-foreground">{choices[0]?.name} · {formatCurrency(choices[0]?.rate ?? 0)} / room / night · max {choices[0]?.capacity} guests per room{choices[0] && choices[0].capacity > choices[0].included ? ` · rate covers ${choices[0].included}${choices[0].extraAdultRate ? ` (+${formatCurrency(choices[0].extraAdultRate)} per extra adult / night)` : ""}` : ""}{choices[0]?.childRate ? ` · child ${formatCurrency(choices[0].childRate)} / night` : ""}</p>}
             {night ? <p className="mt-2 text-xs text-muted-foreground">{formatCurrency(night.rate)} × {night.rooms} room{night.rooms === 1 ? "" : "s"}{night.extras.map((extra) => ` + ${extra.label.toLowerCase()} ${formatCurrency(extra.unitPrice)} × ${extra.quantity}`).join("")}</p> : null}
           </div>
         );
